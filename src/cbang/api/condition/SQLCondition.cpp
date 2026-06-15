@@ -42,19 +42,6 @@ using namespace cb;
 using namespace cb::API;
 
 
-namespace {
-  // Truthiness: set and not false/empty/zero/null (see doc/conditions.md).
-  bool truthy(const JSON::ValuePtr &v) {
-    if (v.isNull() || v->isNull() || v->isUndefined()) return false;
-    if (v->isBoolean()) return v->getBoolean();
-    if (v->isNumber())  return v->getNumber() != 0;
-    if (v->isString())  return !v->getString().empty();
-    if (v->isList() || v->isDict()) return v->size();
-    return true;
-  }
-}
-
-
 SQLCondition::SQLCondition(API &api, const JSON::ValuePtr &config) {
   auto qc = SmartPtr(new JSON::Dict);
   qc->insert("sql", new JSON::String(config->asString()));
@@ -67,6 +54,6 @@ void SQLCondition::operator()(const CtxPtr &ctx, const BoolCallback &done) {
   queryDef->query(ctx->getResolver(),
     [done] (HTTP::Status status, const JSON::ValuePtr &result) {
       unsigned code = status;
-      done(200 <= code && code < 300 && truthy(result));
+      done(200 <= code && code < 300 && Condition::truthy(result));
     });
 }
