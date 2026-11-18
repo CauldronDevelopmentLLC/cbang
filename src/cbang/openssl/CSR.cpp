@@ -86,20 +86,37 @@ KeyPair CSR::getPublicKey() const {
 
 
 void CSR::addNameEntry(const string &name, const string &value) {
-  if (!X509_NAME_add_entry_by_txt(X509_REQ_get_subject_name(csr), name.c_str(),
-                                  MBSTRING_ASC, (uint8_t *)value.c_str(), -1,
-                                  -1, 0))
+  auto *subject = X509_REQ_get_subject_name(csr);
+  if (!subject) THROW("Failed to get CSR subject name: " << SSL::getErrorStr());
+
+  struct NameGuard {
+    X509_NAME *ptr;
+    explicit NameGuard(X509_NAME *p) : ptr(p) {}
+    ~NameGuard() {if (ptr) X509_NAME_free(ptr);}
+    X509_NAME *release() {X509_NAME *p = ptr; ptr = 0; return p;}
+  } copy(X509_NAME_dup(subject));
+
+  if (!copy.ptr)
+    THROW("Failed to duplicate CSR subject name: " << SSL::getErrorStr());
+
+  if (!X509_NAME_add_entry_by_txt(copy.ptr, name.c_str(), MBSTRING_ASC,
+                                  (uint8_t *)value.c_str(), -1, -1, 0))
     THROW("Failed to add CSR name entry '" << name << "'='" << value
            << "': " << SSL::getErrorStr());
+
+  if (!X509_REQ_set_subject_name(csr, copy.ptr))
+    THROW("Failed to set CSR subject name: " << SSL::getErrorStr());
+
+  copy.release();
 }
 
 
 bool CSR::hasNameEntry(const string &name) const {
-  X509_NAME *subject = X509_REQ_get_subject_name(csr);
+  auto *subject = X509_REQ_get_subject_name(csr);
 
   for (int i = 0; i < X509_NAME_entry_count(subject); i++) {
-    X509_NAME_ENTRY *entry = X509_NAME_get_entry(subject, i);
-    ASN1_OBJECT *obj = X509_NAME_ENTRY_get_object(entry);
+    auto *entry = X509_NAME_get_entry(subject, i);
+    auto *obj = X509_NAME_ENTRY_get_object(entry);
     int nid = OBJ_obj2nid(obj);
 
     if (OBJ_nid2sn(nid) == name) return true;
@@ -110,11 +127,11 @@ bool CSR::hasNameEntry(const string &name) const {
 
 
 string CSR::getNameEntry(const string &name) const {
-  X509_NAME *subject = X509_REQ_get_subject_name(csr);
+  auto *subject = X509_REQ_get_subject_name(csr);
 
   for (int i = 0; i < X509_NAME_entry_count(subject); i++) {
-    X509_NAME_ENTRY *entry = X509_NAME_get_entry(subject, i);
-    ASN1_OBJECT *obj = X509_NAME_ENTRY_get_object(entry);
+    auto *entry = X509_NAME_get_entry(subject, i);
+    auto *obj = X509_NAME_ENTRY_get_object(entry);
     int nid = OBJ_obj2nid(obj);
 
     if (OBJ_nid2sn(nid) == name)
