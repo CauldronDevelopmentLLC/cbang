@@ -38,6 +38,8 @@
 #include <cbang/log/Logger.h>
 #include <cbang/util/WeakCallback.h>
 
+#include <sstream>
+
 using namespace cb::HTTP;
 using namespace cb;
 using namespace std;
@@ -61,7 +63,9 @@ void ConnOut::writeRequest(
   if (!isConnected()) THROW("Cannot write request, not connected");
 
   LOG_DEBUG(4, CBANG_FUNC << "() length=" << buffer.getLength());
-  LOG_DEBUG(4, "Sending: " << buffer.toString());
+  // Credentials only at level 5
+  if (CBANG_LOG_DEBUG_ENABLED(5)) LOG_DEBUG(5, "Sending: " << buffer.toString());
+  else LOG_DEBUG(4, "Sending: " << Headers::redact(buffer.toString()));
 
   checkActive(req);
 
@@ -126,7 +130,12 @@ void ConnOut::readHeader(const SmartPointer<Request> &req) {
       return fail(CONN_ERR_BAD_RESPONSE, "Incomplete headers");
 
     req->setInputHeaders(hdrs);
-    LOG_DEBUG(4, *hdrs);
+    if (CBANG_LOG_DEBUG_ENABLED(5)) LOG_DEBUG(5, *hdrs);
+    else if (CBANG_LOG_DEBUG_ENABLED(4)) {
+      std::ostringstream str;
+      hdrs->write(str, true);
+      LOG_DEBUG(4, str.str());
+    }
 
     readBody(req);
   };
