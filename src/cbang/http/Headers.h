@@ -69,7 +69,12 @@ namespace cb {
       bool connectionKeepAlive() const;
 
       bool parse(Event::Buffer &buf, unsigned maxSize = 0);
-      void write(std::ostream &stream) const;
+      void write(std::ostream &stream, bool redact = false) const;
+
+      /// True for headers that carry credentials, e.g. Authorization
+      static bool isSecret(const std::string &key);
+      /// An HTTP message with the values of its secret headers replaced
+      static std::string redact(const std::string &message);
     };
 
 

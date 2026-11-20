@@ -153,7 +153,52 @@ bool Headers::parse(Event::Buffer &buf, unsigned maxSize) {
 }
 
 
-void Headers::write(ostream &stream) const {
+void Headers::write(ostream &stream, bool redact) const {
   for (auto it: *this)
-    stream << it.key() << ": " << it.value() << '\n';
+    stream << it.key() << ": "
+           << (redact && isSecret(it.key()) ? "***" : it.value()) << '\n';
+}
+
+
+bool Headers::isSecret(const string &key) {
+  static const char *secrets[] = {
+    "Authorization", "Proxy-Authorization", "Cookie", "Set-Cookie", 0};
+
+  for (unsigned i = 0; secrets[i]; i++)
+    if (String::toLower(key) == String::toLower(secrets[i])) return true;
+
+  return false;
+}
+
+
+string Headers::redact(const string &message) {
+  // The header block ends at the first empty line.  The request or status
+  // line before it and the body after it are kept as they are.
+  string result;
+  size_t start = 0;
+  bool first = true;
+
+  while (start < message.length()) {
+    size_t end = message.find('\n', start);
+    if (end == string::npos) end = message.length();
+    else end++;
+
+    string line = message.substr(start, end - start);
+    string trimmed = String::trim(line);
+
+    if (!first && trimmed.empty()) return result + message.substr(start);
+
+    size_t colon = line.find(':');
+    if (!first && colon != string::npos &&
+        isSecret(String::trim(line.substr(0, colon)))) {
+      size_t eol = line.find_last_not_of("\r\n") + 1;
+      result += line.substr(0, colon + 1) + " ***" + line.substr(eol);
+
+    } else result += line;
+
+    first = false;
+    start = end;
+  }
+
+  return result;
 }
