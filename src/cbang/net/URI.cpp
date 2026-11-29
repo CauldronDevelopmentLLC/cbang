@@ -90,7 +90,7 @@ namespace {
   }
 
 
-  bool contains(const char *s, char c) {return c && strchr(s, c);}
+  bool containsChar(const char *s, char c) {return c && strchr(s, c);}
 }
 
 
@@ -400,7 +400,7 @@ string URI::encode(const string &s, const char *unescaped) {
   string result;
 
   for (auto c: s)
-    if (contains(unescaped, c)) result.append(1, c);
+    if (containsChar(unescaped, c)) result.append(1, c);
     else result.append(String::printf("%%%02x", (uint8_t)c));
 
   return result;
@@ -449,7 +449,7 @@ void URI::parsePathSegment(const char *&s) {
   string seg;
 
   while (true)
-    if (contains(PATH_SEGMENT_CHARS, *s)) seg.append(1, *s++);
+    if (containsChar(PATH_SEGMENT_CHARS, *s)) seg.append(1, *s++);
     else if (*s == '%') seg.append(1, parseEscape(s));
     else break;
 
@@ -461,7 +461,7 @@ void URI::parseScheme(const char *&s) {
   if (!isalpha(*s)) THROW("Expected alpha at start of scheme");
 
   while (true)
-    if (contains(SCHEME_CHARS, *s)) scheme.append(1, *s++);
+    if (containsChar(SCHEME_CHARS, *s)) scheme.append(1, *s++);
     else break;
 
   match(s, ':');
@@ -512,7 +512,7 @@ string URI::parseUserPass(const char *&s) {
   string result;
 
   while (true)
-    if (contains(USER_PASS_CHARS, *s)) result.append(1, *s++);
+    if (containsChar(USER_PASS_CHARS, *s)) result.append(1, *s++);
     else if (*s == '%') result.append(1, parseEscape(s));
     else break;
 
@@ -537,7 +537,7 @@ void URI::parseHost(const char *&s) {
   }
 
   while (true)
-    if (contains(HOST_CHARS, *s)) host.append(1, *s++);
+    if (containsChar(HOST_CHARS, *s)) host.append(1, *s++);
     else break;
 
   if (host.empty()) THROW("Expected host character");
@@ -572,7 +572,7 @@ string URI::parseName(const char *&s) {
   string result;
 
   while (true)
-    if (contains(NAME_CHARS, *s)) result.append(1, *s++);
+    if (containsChar(NAME_CHARS, *s)) result.append(1, *s++);
     else if (*s == '%') result.append(1, parseEscape(s));
     else break;
 
@@ -586,7 +586,7 @@ string URI::parseValue(const char *&s) {
   string result;
 
   while (true)
-    if (contains(VALUE_CHARS, *s)) result.append(1, *s++);
+    if (containsChar(VALUE_CHARS, *s)) result.append(1, *s++);
     else if (*s == '%') result.append(1, parseEscape(s));
     else break;
 
