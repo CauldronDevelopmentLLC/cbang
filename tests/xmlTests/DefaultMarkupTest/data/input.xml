@@ -1,0 +1,2 @@
+<!DOCTYPE a [<!ENTITY e "ent">]>
+<a x="&#65;&lt;&e;"><?pi x?><!-- c --><![CDATA[<cdata>]]>&e;&#66;</a>

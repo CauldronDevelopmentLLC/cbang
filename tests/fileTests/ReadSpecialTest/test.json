@@ -1,0 +1,1 @@
+{"args": ["--write", "a", "hello", "--symlink", "a", "link", "--mkdir", "sub", "--mkfifo", "fifo", "--read", "link", "10", "none", "--read", "link", "10", "regular", "--read", "link", "10", "nofollow", "--read", "link", "10", "regular,nofollow", "--read", "sub", "10", "regular", "--read", "fifo", "10", "regular", "--unlink", "link"]}

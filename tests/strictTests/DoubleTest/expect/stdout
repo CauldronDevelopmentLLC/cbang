@@ -1,0 +1,59 @@
+double 0 -> OK 0
+double -0 -> OK -0
+double +0.0 -> OK 0
+double 1 -> OK 1
+double +1 -> OK 1
+double -1.5 -> OK -1.5
+double 1. -> OK 1
+double .5 -> OK 0.5
+double -.5e-3 -> OK -0.00050000000000000001
+double 007.25 -> OK 7.25
+double 1e10 -> OK 10000000000
+double 1E+10 -> OK 10000000000
+double 1e-10 -> OK 1e-10
+double 0.1 -> OK 0.10000000000000001
+double 123456789012345678901234567890 -> OK 1.2345678901234568e+29
+double 1.7976931348623157e308 -> OK 1.7976931348623157e+308
+double -1.7976931348623157e308 -> OK -1.7976931348623157e+308
+double 0e999999999999999999999 -> OK 0
+double 0.000e-999999999999999999999 -> OK 0
+double 1e-310 -> OK 9.9999999999999694e-311
+double 4.9406564584124654e-324 -> OK 4.9406564584124654e-324
+double 2.5e-324 -> OK 4.9406564584124654e-324
+double 2.4e-324 -> RANGE (Number out of range '2.4e-324')
+double -1e-400 -> RANGE (Number out of range '-1e-400')
+double 1e-999999999999999999999 -> RANGE (Number out of range '1e-999999999999999999999')
+double 1.7976931348623159e308 -> RANGE (Number out of range '1.7976931348623159e308')
+double 1e309 -> RANGE (Number out of range '1e309')
+double -1e309 -> RANGE (Number out of range '-1e309')
+double 1e999999999999999999999 -> RANGE (Number out of range '1e999999999999999999999')
+double '' -> INVALID (Invalid number '')
+double + -> INVALID (Invalid number '+')
+double - -> INVALID (Invalid number '-')
+double . -> INVALID (Invalid number '.')
+double -. -> INVALID (Invalid number '-.')
+double e5 -> INVALID (Invalid number 'e5')
+double .e5 -> INVALID (Invalid number '.e5')
+double 1e -> INVALID (Invalid number '1e')
+double 1e+ -> INVALID (Invalid number '1e+')
+double 1e- -> INVALID (Invalid number '1e-')
+double 1.5.2 -> INVALID (Invalid number '1.5.2')
+double ++1 -> INVALID (Invalid number '++1')
+double +-1 -> INVALID (Invalid number '+-1')
+double 1- -> INVALID (Invalid number '1-')
+double \x201 -> INVALID (Invalid number ' 1')
+double 1\x20 -> INVALID (Invalid number '1 ')
+double \t1 -> INVALID (Invalid number '\t1')
+double 1\n -> INVALID (Invalid number '1\n')
+double 1\x00 -> INVALID (Invalid number '1\x00')
+double 1,5 -> INVALID (Invalid number '1,5')
+double 0x10 -> INVALID (Invalid number '0x10')
+double 0x1p3 -> INVALID (Invalid number '0x1p3')
+double inf -> INVALID (Invalid number 'inf')
+double -inf -> INVALID (Invalid number '-inf')
+double Infinity -> INVALID (Invalid number 'Infinity')
+double nan -> INVALID (Invalid number 'nan')
+double NaN -> INVALID (Invalid number 'NaN')
+double 1f -> INVALID (Invalid number '1f')
+double 1d -> INVALID (Invalid number '1d')
+double 1_000 -> INVALID (Invalid number '1_000')

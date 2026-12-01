@@ -1,0 +1,3 @@
+list d: a=regular b=regular fifo=other link=symlink sub=directory
+--list Error: Failed to open directory 'd/missing': No such file or directory
+--list Error: Failed to open directory 'd/a': Not a directory
