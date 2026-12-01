@@ -38,6 +38,7 @@
 #include <cbang/Catch.h>
 #include <cbang/SStream.h>
 
+#include <algorithm>
 #include <cctype>
 #include <iomanip>
 #include <sstream>
@@ -198,10 +199,19 @@ namespace {
 
 
 string Writer::escape(const string &s, const char *fmt) {
+  // Copy the run of printable ASCII, which needs no escaping, in one go.
+  // Escaping large strings such as Base64 data a character at a time is slow.
+  auto first = find_if(s.begin(), s.end(), [] (unsigned char c) {
+    return c < 0x20 || 0x7e < c || c == '"' || c == '\\';
+  });
+
+  if (first == s.end()) return s;
+
   string result;
   result.reserve(s.length());
+  result.append(s.begin(), first);
 
-  for (auto it = s.begin(); it != s.end(); it++) {
+  for (auto it = first; it != s.end(); it++) {
     unsigned char c = *it;
 
     switch (c) {
