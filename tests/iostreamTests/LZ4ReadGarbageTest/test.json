@@ -1,0 +1,3 @@
+{
+  "command": "%(suite-dir)s/decompress lz4 garbage"
+}
