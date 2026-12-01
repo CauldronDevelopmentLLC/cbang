@@ -46,6 +46,7 @@ namespace cb {
       std::streamsize capacity = 4096;
       std::streamsize fill = 0;
       char *buffer = 0;
+      LZ4F_preferences_t prefs;
 
     public:
       LZ4CompressorImpl() : buffer(new char[capacity]) {
@@ -53,7 +54,11 @@ namespace cb {
         if (LZ4F_isError(err))
           CBANG_THROW("LZ4 error: " << LZ4F_getErrorName(err));
 
-        fill += LZ4F_compressBegin(ctx, buffer, capacity, 0);
+        // A content checksum lets decompression detect corrupt data
+        memset(&prefs, 0, sizeof(prefs));
+        prefs.frameInfo.contentChecksumFlag = LZ4F_contentChecksumEnabled;
+
+        fill += LZ4F_compressBegin(ctx, buffer, capacity, &prefs);
       }
 
 
@@ -84,14 +89,14 @@ namespace cb {
 
           // Check for EOF
           if (bytes < 0) {
-            std::streamsize space = LZ4F_compressBound(0, 0);
+            std::streamsize space = LZ4F_compressBound(0, &prefs);
             reserve(space);
             fill += LZ4F_compressEnd(ctx, buffer + fill, space, 0);
             break;
           }
 
           // Make sure we have enough space to compress data
-          std::streamsize space = LZ4F_compressBound(bytes, 0);
+          std::streamsize space = LZ4F_compressBound(bytes, &prefs);
           reserve(space);
 
           // Compress
@@ -101,7 +106,7 @@ namespace cb {
         std::streamsize bytes = fill < n ? fill : n;
         if (bytes) {
           memcpy(s, buffer, bytes);
-          if (bytes < fill) memmove(buffer, buffer + fill, fill - bytes);
+          if (bytes < fill) memmove(buffer, buffer + bytes, fill - bytes);
           fill -= bytes;
         }
 
@@ -112,7 +117,7 @@ namespace cb {
       template<typename Sink>
       std::streamsize write(Sink &dest, const char *s, std::streamsize n) {
         // Make sure we have enough space to compress data
-        std::streamsize space = LZ4F_compressBound(n, 0);
+        std::streamsize space = LZ4F_compressBound(n, &prefs);
         reserve(space);
 
         // Compress
@@ -132,7 +137,7 @@ namespace cb {
         if (!(m & BOOST_IOS::out)) return;
 
         // Make sure we have enough space
-        std::streamsize space = LZ4F_compressBound(0, 0);
+        std::streamsize space = LZ4F_compressBound(0, &prefs);
         reserve(space);
 
         // End compression

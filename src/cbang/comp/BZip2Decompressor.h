@@ -33,6 +33,7 @@
 #pragma once
 
 #include <cbang/SmartPointer.h>
+#include <cbang/Exception.h>
 #include <cbang/boost/IOStreams.h>
 
 #include <cstring>
@@ -47,84 +48,107 @@ namespace cb {
     class BZip2DecompressorImpl {
       bz_stream bz;
       char buffer[BUFFER_SIZE];
-      bool done;
-      const char *remain_ptr;
-      std::streamsize remain;
+      bool open    = false;
+      bool started = false; // Some input seen
+      bool ended   = false; // At the end of a stream
+      bool eof     = false; // At the end of the source
 
     public:
-      BZip2DecompressorImpl() : done(false), remain_ptr(0), remain(0) {
-        memset(&bz, 0, sizeof(bz_stream));
-        BZ2_bzDecompressInit(&bz, 0, 0);
+      BZip2DecompressorImpl() {init();}
+      ~BZip2DecompressorImpl() {release();}
+
+
+      static const char *errorString(int code) {
+        switch (code) {
+        case BZ_DATA_ERROR:       return "corrupt data";
+        case BZ_DATA_ERROR_MAGIC: return "not bzip2 data";
+        case BZ_MEM_ERROR:        return "out of memory";
+        default:                  return "unexpected error";
+        }
       }
 
 
-      ~BZip2DecompressorImpl() {release();}
+      void init() {
+        memset(&bz, 0, sizeof(bz_stream));
+        int ret = BZ2_bzDecompressInit(&bz, 0, 0);
+        if (ret != BZ_OK)
+          CBANG_THROW("bzip2 decompression init failed: " << errorString(ret));
+        open = true;
+        ended = false;
+      }
+
+
+      // Another stream may follow the last, as bzip2 writes them
+      void restart() {
+        bz_stream last = bz;
+
+        release();
+        init();
+
+        bz.next_in   = last.next_in;
+        bz.avail_in  = last.avail_in;
+        bz.next_out  = last.next_out;
+        bz.avail_out = last.avail_out;
+      }
+
+
+      void decompress() {
+        int ret = BZ2_bzDecompress(&bz);
+
+        if (ret == BZ_STREAM_END) ended = true;
+        else if (ret != BZ_OK)
+          CBANG_THROW("bzip2 decompression failed: " << errorString(ret));
+      }
 
 
       template<typename Source>
       std::streamsize read(Source &src, char *s, std::streamsize n) {
-        if (done) {
-          // Just pass through any over read data
-          if (remain) {
-            std::streamsize size = remain < n ? remain : n;
-            memcpy(s, remain_ptr, size);
-            remain -= size;
-            remain_ptr += size;
-
-            return size;
-          }
-
-          return 0;
-        }
+        if (!n) return 0;
 
         bz.next_out = s;
         bz.avail_out = n;
 
         while (bz.avail_out) {
+          if (!bz.avail_in && !eof) {
+            std::streamsize count = io::read(src, buffer, BUFFER_SIZE);
 
-          if (!bz.avail_in) {
-            bz.avail_in = io::read(src, buffer, BUFFER_SIZE);
-            bz.next_in = buffer;
-
-            if (!bz.avail_in) break;
+            if (count < 0) eof = true;
+            else if (!count) break; // Nothing available yet
+            else {
+              bz.next_in = buffer;
+              bz.avail_in = count;
+              started = true;
+            }
           }
 
-          int ret;
-          if ((ret = BZ2_bzDecompress(&bz)) != BZ_OK) {
-            if (ret > 0) {
-              remain = bz.avail_in;
-              remain_ptr = bz.next_in;
-            }
-
-            release();
+          if (!bz.avail_in) {
+            // Empty input is empty, input ending inside a stream is not
+            if (started && !ended) CBANG_THROW("Truncated bzip2 data");
             break;
           }
 
+          if (ended) restart();
+          decompress();
         }
 
-        return n - bz.avail_out;
+        std::streamsize count = n - bz.avail_out;
+        return count || !eof ? count : -1;
       }
 
 
       template<typename Sink>
       std::streamsize write(Sink &dest, const char *s, std::streamsize n) {
-        if (done) return 0;
-
         bz.next_in = (char *)s;
         bz.avail_in = n;
 
         while (bz.avail_in) {
+          if (ended) restart();
+
           bz.next_out = buffer;
           bz.avail_out = BUFFER_SIZE;
 
-          int result = BZ2_bzDecompress(&bz);
+          decompress();
           io::write(dest, buffer, BUFFER_SIZE - bz.avail_out);
-
-          if (result != BZ_OK) {
-            release();
-
-            return n - bz.avail_in;
-          }
         }
 
         return n;
@@ -132,33 +156,27 @@ namespace cb {
 
 
       template<typename Sink> void close(Sink &dest, BOOST_IOS::openmode m) {
-        if (done) return;
+        if (!open || !(m & BOOST_IOS::out) || ended) return;
 
-        if (m & BOOST_IOS::out) {
+        // Flush what bzlib still holds.  Truncated data is not detected here
+        // because close() may be called from a destructor.
+        int ret;
+        do {
           bz.next_in = 0;
           bz.avail_in = 0;
+          bz.next_out = buffer;
+          bz.avail_out = BUFFER_SIZE;
 
-          int result;
-          do {
-            bz.next_out = buffer;
-            bz.avail_out = BUFFER_SIZE;
-
-            result = BZ2_bzDecompress(&bz);
-
-            io::write(dest, buffer, BUFFER_SIZE - bz.avail_out);
-
-          } while (result == BZ_OK && bz.avail_out != BUFFER_SIZE);
-        }
-
-        release();
+          ret = BZ2_bzDecompress(&bz);
+          io::write(dest, buffer, BUFFER_SIZE - bz.avail_out);
+        } while (ret == BZ_OK && bz.avail_out != BUFFER_SIZE);
       }
 
 
       void release() {
-        if (done) return;
-
+        if (!open) return;
         BZ2_bzDecompressEnd(&bz);
-        done = true;
+        open = false;
       }
     };
 

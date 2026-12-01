@@ -33,6 +33,7 @@
 #pragma once
 
 #include <cbang/SmartPointer.h>
+#include <cbang/Exception.h>
 #include <cbang/boost/IOStreams.h>
 
 #include <cstring>
@@ -48,7 +49,9 @@ namespace cb {
       std::streamsize capacity = 4096;
       std::streamsize fill = 0;
       char *buffer = 0;
-      bool done = false;
+      bool eof = false;       // At the end of the source
+      bool started = false;   // Some input seen
+      bool frameDone = false; // The last frame ended
 
     public:
       LZ4DecompressorImpl() : buffer(new char[capacity]) {
@@ -64,6 +67,16 @@ namespace cb {
       }
 
 
+      // Returns 0 at the end of a frame, otherwise how much input it wants
+      size_t decompress(char *dst, size_t &dstSize, const char *src,
+                        size_t &srcSize) {
+        size_t ret = LZ4F_decompress(ctx, dst, &dstSize, src, &srcSize, 0);
+        if (LZ4F_isError(ret))
+          CBANG_THROW("LZ4 decompression failed: " << LZ4F_getErrorName(ret));
+        return ret;
+      }
+
+
       template<typename Source>
       std::streamsize read(Source &src, char *s, std::streamsize n) {
         if (!n) return 0;
@@ -72,19 +85,20 @@ namespace cb {
 
         while (n) {
           // Read some data
-          std::streamsize space = capacity - fill;
-          if (space && !done) {
-            std::streamsize count = io::read(src, buffer + fill, space);
-            if (count == -1) done = true;
+          if (fill < capacity && !eof) {
+            std::streamsize count = io::read(src, buffer + fill,
+                                             capacity - fill);
+            if (count < 0) eof = true;
             else fill += count;
           }
 
-          if (!fill) break;
+          if (!fill && !eof) break; // Nothing available yet
 
-          // Decompress
+          // Decompress, with no input at the end to flush what LZ4 holds.
+          // Frames may follow each other, as lz4 writes them.
           size_t bytesIn = fill;
           size_t bytesOut = n;
-          LZ4F_decompress(ctx, s, &bytesOut, buffer, &bytesIn, 0);
+          size_t ret = decompress(s, bytesOut, buffer, bytesIn);
 
           s += bytesOut;
           n -= bytesOut;
@@ -92,9 +106,21 @@ namespace cb {
 
           fill -= bytesIn;
           if (fill) memmove(buffer, buffer + bytesIn, fill);
+
+          if (bytesIn || bytesOut) {
+            started = true;
+            frameDone = !ret;
+            continue;
+          }
+
+          // No progress is only possible with no input left.  Empty input
+          // is empty, input ending inside a frame is not.
+          if (fill) CBANG_THROW("LZ4 decompression made no progress");
+          if (started && !frameDone) CBANG_THROW("Truncated LZ4 data");
+          break;
         }
 
-        return bytes;
+        return bytes || !eof ? bytes : -1;
       }
 
 
@@ -106,7 +132,10 @@ namespace cb {
           // Decompress
           size_t bytesIn = n;
           size_t bytesOut = capacity - fill;
-          LZ4F_decompress(ctx, buffer + fill, &bytesOut, s, &bytesIn, 0);
+          decompress(buffer + fill, bytesOut, s, bytesIn);
+
+          if (!bytesIn && !bytesOut && fill < capacity)
+            CBANG_THROW("LZ4 decompression made no progress");
 
           s += bytesIn;
           n -= bytesIn;
