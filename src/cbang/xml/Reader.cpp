@@ -66,6 +66,12 @@ Reader::Reader(bool skipRoot) :
 Reader::~Reader() {delete xIncludeHandler;}
 
 
+void Reader::setOptions(const ParseOptions &options) {
+  this->options = options;
+  xIncludeHandler->setOptions(options);
+}
+
+
 void Reader::read(const string &filename, Handler *handler) {
   pushFile(filename);
   if (handler) push(handler, 0);
@@ -80,6 +86,7 @@ void Reader::read(istream &stream, Handler *handler) {
 
   SmartPointer<Adapter> adapter = Adapter::create();
   adapter->setFilename(getCurrentFile());
+  adapter->setOptions(options);
   adapter->pushHandler(this);
 
   SkipHandler skipper(*this);
@@ -115,6 +122,8 @@ void Reader::startElement(const string &name, const Attributes &attrs) {
   depth++;
 
   HandlerFactory *factory = getFactory(name);
+  if (factory == xIncludeHandler && !options.allowIncludes) factory = 0;
+
   if (factory) {
     push(factory->getHandler(*this, attrs), factory);
     LOG_DEBUG(5, "Reader pushed " << name << " handler");

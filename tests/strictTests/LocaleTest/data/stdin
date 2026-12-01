@@ -1,0 +1,12 @@
+double 1.5
+double 1,5
+double -0.25e1
+double 1e-310
+double 1e-400
+double 1e400
+float 1.5
+float 1,5
+float 1e-40
+float 1e-50
+s32 1000
+s32 1.000

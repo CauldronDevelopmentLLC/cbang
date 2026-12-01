@@ -1,0 +1,12 @@
+float 0 -> OK 0
+float -1.5 -> OK -1.5
+float 0.1 -> OK 0.100000001
+float 3.4028234e38 -> OK 3.40282347e+38
+float -3.4028234e38 -> OK -3.40282347e+38
+float 3.5e38 -> RANGE (Number out of range '3.5e38')
+float 1e-40 -> OK 9.9999461e-41
+float 1.4e-45 -> OK 1.40129846e-45
+float 0.7e-45 -> RANGE (Number out of range '0.7e-45')
+float 1e-50 -> RANGE (Number out of range '1e-50')
+float nan -> INVALID (Invalid number 'nan')
+float 1e -> INVALID (Invalid number '1e')

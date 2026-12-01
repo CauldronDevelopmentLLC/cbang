@@ -1,0 +1,3 @@
+read /proc/self/comm: 5 'file
+'
+--read LimitError: '/proc/self/comm' is larger than 2 bytes

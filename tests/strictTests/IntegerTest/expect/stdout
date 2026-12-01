@@ -1,0 +1,52 @@
+s32 0 -> OK 0
+s32 -0 -> OK 0
+s32 +0 -> OK 0
+s32 42 -> OK 42
+s32 +42 -> OK 42
+s32 -42 -> OK -42
+s32 007 -> OK 7
+s32 2147483647 -> OK 2147483647
+s32 -2147483648 -> OK -2147483648
+s32 000000000000000000000000000002147483647 -> OK 2147483647
+u32 4294967295 -> OK 4294967295
+u32 -0 -> OK 0
+s64 9223372036854775807 -> OK 9223372036854775807
+s64 -9223372036854775808 -> OK -9223372036854775808
+u64 18446744073709551615 -> OK 18446744073709551615
+s8 127 -> OK 127
+s8 -128 -> OK -128
+u8 255 -> OK 255
+s16 -32768 -> OK -32768
+u16 65535 -> OK 65535
+s32 2147483648 -> RANGE (Number out of range '2147483648')
+s32 -2147483649 -> RANGE (Number out of range '-2147483649')
+u32 4294967296 -> RANGE (Number out of range '4294967296')
+u32 -1 -> RANGE (Number out of range '-1')
+s64 9223372036854775808 -> RANGE (Number out of range '9223372036854775808')
+s64 -9223372036854775809 -> RANGE (Number out of range '-9223372036854775809')
+u64 18446744073709551616 -> RANGE (Number out of range '18446744073709551616')
+u64 99999999999999999999999999999999 -> RANGE (Number out of range '99999999999999999999999999999999')
+u64 -1 -> RANGE (Number out of range '-1')
+s8 128 -> RANGE (Number out of range '128')
+s8 -129 -> RANGE (Number out of range '-129')
+u8 256 -> RANGE (Number out of range '256')
+u8 -1 -> RANGE (Number out of range '-1')
+s16 32768 -> RANGE (Number out of range '32768')
+u16 65536 -> RANGE (Number out of range '65536')
+s32 '' -> INVALID (Invalid number '')
+s32 + -> INVALID (Invalid number '+')
+s32 - -> INVALID (Invalid number '-')
+s32 ++1 -> INVALID (Invalid number '++1')
+s32 -+1 -> INVALID (Invalid number '-+1')
+s32 1.0 -> INVALID (Invalid number '1.0')
+s32 1e3 -> INVALID (Invalid number '1e3')
+s32 0x10 -> INVALID (Invalid number '0x10')
+s32 \x201 -> INVALID (Invalid number ' 1')
+s32 1\x20 -> INVALID (Invalid number '1 ')
+s32 \t1 -> INVALID (Invalid number '\t1')
+s32 1\x00 -> INVALID (Invalid number '1\x00')
+s32 1,000 -> INVALID (Invalid number '1,000')
+s32 1_000 -> INVALID (Invalid number '1_000')
+s32 abc -> INVALID (Invalid number 'abc')
+u64 '' -> INVALID (Invalid number '')
+u64 99999999999999999999999999999999x -> INVALID (Invalid number '99999999999999999999999999999999x')

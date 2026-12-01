@@ -43,6 +43,7 @@ namespace cb {
   CBANG_DEFINE_EXCEPTION_SUBCLASS(ReferenceError);
   CBANG_DEFINE_EXCEPTION_SUBCLASS(ParseError);
   CBANG_DEFINE_EXCEPTION_SUBCLASS(NotImplementedError);
+  CBANG_DEFINE_EXCEPTION_SUBCLASS(LimitError); // A size or count limit
 };
 
 
@@ -55,6 +56,7 @@ namespace cb {
 #define CBANG_PARSE_ERROR(MSG) CBANG_THROWT(cb::ParseError, MSG)
 #define CBANG_NOT_IMPLEMENTED_ERROR() \
   CBANG_THROWT(cb::NotImplementedError, "Not implemented")
+#define CBANG_LIMIT_ERROR(MSG) CBANG_THROWT(cb::LimitError, MSG)
 
 
 #ifdef USING_CBANG
@@ -66,4 +68,5 @@ namespace cb {
 #define REFERENCE_ERROR(MSG)    CBANG_REFERENCE_ERROR(MSG)
 #define PARSE_ERROR(MSG)        CBANG_PARSE_ERROR(MSG)
 #define NOT_IMPLEMENTED_ERROR() CBANG_NOT_IMPLEMENTED_ERROR()
+#define LIMIT_ERROR(MSG)        CBANG_LIMIT_ERROR(MSG)
 #endif // USING_CBANG

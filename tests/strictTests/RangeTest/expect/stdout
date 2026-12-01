@@ -1,0 +1,17 @@
+s32 0 0 10 -> OK 0
+s32 10 0 10 -> OK 10
+s32 11 0 10 -> RANGE (Number '11' not in [0, 10])
+s32 -1 0 10 -> RANGE (Number '-1' not in [0, 10])
+s32 1x 0 10 -> INVALID (Invalid number '1x')
+s64 -5 -10 -1 -> OK -5
+s64 0 -10 -1 -> RANGE (Number '0' not in [-10, -1])
+u8 200 100 200 -> OK 200
+u8 201 100 200 -> RANGE (Number '201' not in [100, 200])
+u8 99 100 200 -> RANGE (Number '99' not in [100, 200])
+s8 -100 -50 50 -> RANGE (Number '-100' not in [-50, 50])
+double 0.5 0 1 -> OK 0.5
+double 1 0 1 -> OK 1
+double 1.0000000000000002 0 1 -> RANGE (Number '1.0000000000000002' not in [0, 1])
+double -0 0 1 -> OK -0
+double -1e-300 0 1 -> RANGE (Number '-1e-300' not in [0, 1])
+double 1e999 0 1 -> RANGE (Number out of range '1e999')

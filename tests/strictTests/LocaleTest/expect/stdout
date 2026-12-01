@@ -1,0 +1,12 @@
+double 1.5 -> OK 1.5
+double 1,5 -> INVALID (Invalid number '1,5')
+double -0.25e1 -> OK -2.5
+double 1e-310 -> OK 9.9999999999999694e-311
+double 1e-400 -> RANGE (Number out of range '1e-400')
+double 1e400 -> RANGE (Number out of range '1e400')
+float 1.5 -> OK 1.5
+float 1,5 -> INVALID (Invalid number '1,5')
+float 1e-40 -> OK 9.9999461e-41
+float 1e-50 -> RANGE (Number out of range '1e-50')
+s32 1000 -> OK 1000
+s32 1.000 -> INVALID (Invalid number '1.000')

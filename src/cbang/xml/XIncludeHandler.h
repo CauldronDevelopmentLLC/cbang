@@ -34,11 +34,16 @@
 
 #include "Handler.h"
 #include "HandlerFactory.h"
+#include "ParseOptions.h"
 
 namespace cb {
   namespace XML {
     class XIncludeHandler : public Handler, public HandlerFactory {
+      ParseOptions options;
+
     public:
+      void setOptions(const ParseOptions &options) {this->options = options;}
+
       // From HandlerFactory
       Handler *getHandler(
         Processor &processor, const Attributes &attrs) override;

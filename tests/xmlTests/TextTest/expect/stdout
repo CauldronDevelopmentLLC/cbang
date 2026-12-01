@@ -1,0 +1,5 @@
+a
+  text 'ab'
+  b
+    text 'cd'
+error 2 at 1:14: XML text longer than 4

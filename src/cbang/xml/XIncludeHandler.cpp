@@ -53,6 +53,7 @@ Handler *XIncludeHandler::getHandler(
     SystemUtilities::absolute(processor.getCurrentFile(), attrs["file"]);
 
   SmartPointer<Adapter> adapter = Adapter::create();
+  adapter->setOptions(options);
   adapter->pushHandler(&processor);
 
   SkipHandler skipper(processor);

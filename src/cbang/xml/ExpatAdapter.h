@@ -49,6 +49,14 @@ namespace cb {
 
       void *parser;
 
+      // State for ParseOptions
+      uint64_t inputSize = 0;
+      uint64_t elements = 0;
+      std::vector<uint64_t> textLengths;
+      bool inCDATA = false;
+      int32_t rawLine = 1;
+      uint64_t rawLineStart = 0;
+
     public:
       ExpatAdapter();
       ~ExpatAdapter();
@@ -60,10 +68,30 @@ namespace cb {
       void setError(const Exception &e);
       bool hasError() const {return error.get();}
 
+      FileLocation getLocation() const;
+      void setFailure(const std::string &msg, int code);
+      [[noreturn]] void fail(const std::string &msg, int code);
+
+      void setHandlers();
+      void checkInput(const char *data, uint64_t length);
+      const char *getEventBytes(uint64_t &length) const;
+      void checkReference(const char *s, uint64_t length);
+      void checkASCII(const char *s, uint64_t length);
+      void checkName(const char *name);
+      void checkStart(const char *name, const char **attrs);
+      void checkText(const char *text, int len);
+
       static void start(ExpatAdapter *adapter,
                         const char *name, const char **attrs);
       static void end(ExpatAdapter *adapter, void *data, const char *name);
       static void text(ExpatAdapter *adapter, const char *text, int len);
+
+      static void doctype(void *adapter, const char *name, const char *sysID,
+                          const char *pubID, int hasInternalSubset);
+      static void pi(void *adapter, const char *target, const char *data);
+      static void comment(void *adapter, const char *data);
+      static void startCDATA(void *adapter);
+      static void endCDATA(void *adapter);
     };
   }
 }

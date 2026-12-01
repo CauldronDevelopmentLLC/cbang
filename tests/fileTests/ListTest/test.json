@@ -1,0 +1,1 @@
+{"args": ["--mkdir", "d", "--write", "d/b", "x", "--write", "d/a", "x", "--symlink", "a", "d/link", "--mkdir", "d/sub", "--mkfifo", "d/fifo", "--list", "d", "--list", "d/missing", "--list", "d/a", "--unlink", "d/link"]}

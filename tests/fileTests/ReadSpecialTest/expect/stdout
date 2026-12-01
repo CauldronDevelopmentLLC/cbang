@@ -1,0 +1,6 @@
+read link: 5 'hello'
+read link: 5 'hello'
+--read Error: 'link' is a symbolic link
+--read Error: 'link' is a symbolic link
+--read Error: 'sub' is not a regular file
+--read Error: 'fifo' is not a regular file

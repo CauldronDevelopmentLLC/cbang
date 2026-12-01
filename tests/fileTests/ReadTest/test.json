@@ -1,0 +1,1 @@
+{"args": ["--write", "a", "hello", "--write", "empty", "", "--read", "a", "5", "none", "--read", "a", "4", "none", "--read", "a", "0", "regular", "--read", "empty", "0", "regular,nofollow", "--read", "missing", "10", "none"]}
