@@ -774,6 +774,49 @@ bool String::wildcardMatch(const string &s, const string &pattern) {
 }
 
 
+size_t String::findInvalidUTF8(const char *s, size_t length) {
+  const uint8_t *p = (const uint8_t *)s;
+  size_t i = 0;
+
+  while (i < length) {
+    uint8_t c = p[i];
+    if (c < 0x80) {i++; continue;}
+
+    // Lead byte, the length and the valid range of the second byte, which
+    // excludes overlong forms, surrogates and code points above U+10FFFF
+    unsigned n;
+    uint8_t min = 0x80, max = 0xbf;
+
+    if (0xc2 <= c && c <= 0xdf) n = 2;
+    else if (0xe0 <= c && c <= 0xef) {
+      n = 3;
+      if (c == 0xe0) min = 0xa0;
+      if (c == 0xed) max = 0x9f;
+    } else if (0xf0 <= c && c <= 0xf4) {
+      n = 4;
+      if (c == 0xf0) min = 0x90;
+      if (c == 0xf4) max = 0x8f;
+    } else return i;
+
+    if (length - i < n || p[i + 1] < min || max < p[i + 1]) return i;
+    for (unsigned k = 2; k < n; k++)
+      if ((p[i + k] & 0xc0) != 0x80) return i;
+
+    i += n;
+  }
+
+  return npos;
+}
+
+
+size_t String::findInvalidUTF8(const string &s) {
+  return findInvalidUTF8(s.data(), s.length());
+}
+
+
+bool String::isValidUTF8(const string &s) {return findInvalidUTF8(s) == npos;}
+
+
 string String::bar(const string &title, unsigned width, const string &chars) {
   if (width <= title.length()) return title;
 

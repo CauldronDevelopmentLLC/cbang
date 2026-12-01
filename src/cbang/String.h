@@ -170,6 +170,13 @@ namespace cb {
     /// escapes or brackets.  At most O(s.length() * pattern.length()) time.
     static bool wildcardMatch(const std::string &s,
                               const std::string &pattern);
+    /// The offset of the first byte which does not start a valid UTF-8
+    /// character, or npos if all of it is valid.  Strict, as RFC 3629: no
+    /// overlong forms, surrogates (U+D800-U+DFFF), code points above
+    /// U+10FFFF or truncated sequences.  NUL is valid, as U+0000.
+    static std::size_t findInvalidUTF8(const char *s, std::size_t length);
+    static std::size_t findInvalidUTF8(const std::string &s);
+    static bool isValidUTF8(const std::string &s);
     static std::string bar(const std::string &title = "", unsigned width = 80,
                            const std::string &chars = "*");
     static std::string hexdump(const char *data, unsigned size);

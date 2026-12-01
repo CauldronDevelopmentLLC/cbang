@@ -132,6 +132,13 @@ int main(int argc, char *argv[]) {
 
       cout << line << " -> ";
 
+      if (type == "utf8") {
+        size_t i = String::findInvalidUTF8(s);
+        if (i == string::npos) cout << "OK\n";
+        else cout << "INVALID at " << i << "\n";
+        continue;
+      }
+
       if      (type == "double") test<double>(s, range);
       else if (type == "float")  test<float>(s, range);
       else if (type == "s8")     test<int8_t>(s, range);
