@@ -262,7 +262,7 @@ string KeyContext::sign(const string &msg) {
   SmartPointer<uint8_t>::Array sigData = new uint8_t[sigLen];
 
   // Sign
-  sign(sigData.get(), sigLen, msgData, msgLen);
+  sigLen = sign(sigData.get(), sigLen, msgData, msgLen); // May be shorter
 
   // Return result
   return string((char *)sigData.get(), sigLen);
@@ -320,7 +320,7 @@ string KeyContext::verifyRecover(const string &sig) {
   SmartPointer<uint8_t>::Array msgData = new uint8_t[msgLen];
 
   // Recover data
-  verifyRecover(msgData.get(), msgLen, sigData, sigLen);
+  msgLen = verifyRecover(msgData.get(), msgLen, sigData, sigLen);
 
   // Return result
   return string((char *)msgData.get(), msgLen);
@@ -355,7 +355,7 @@ string KeyContext::encrypt(const string &in) {
   SmartPointer<uint8_t>::Array outData = new uint8_t[outLen];
 
   // Encrypt
-  encrypt(outData.get(), outLen, inData, inLen);
+  outLen = encrypt(outData.get(), outLen, inData, inLen);
 
   // Return result
   return string((char *)outData.get(), outLen);
@@ -390,7 +390,7 @@ string KeyContext::decrypt(const string &in) {
   SmartPointer<uint8_t>::Array outData = new uint8_t[outLen];
 
   // Decrypt
-  decrypt(outData.get(), outLen, inData, inLen);
+  outLen = decrypt(outData.get(), outLen, inData, inLen); // May be shorter
 
   // Return result
   return string((char *)outData.get(), outLen);
@@ -427,7 +427,7 @@ string KeyContext::derive() {
   SmartPointer<uint8_t>::Array keyData = new uint8_t[keyLen];
 
   // Derive shared secret
-  derive(keyData.get(), keyLen);
+  keyLen = derive(keyData.get(), keyLen);
 
   // Return result
   return string((char *)keyData.get(), keyLen);
