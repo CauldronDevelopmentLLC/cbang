@@ -92,8 +92,12 @@ namespace cb {
     int getExitFlags()   const {return exitFlags;}
     bool getWasKilled()  const {return exitFlags & PROCESS_SIGNALED;}
     bool getDumpedCore() const {return exitFlags & PROCESS_DUMPED_CORE;}
-    bool exitedOk() const
-      {return !returnCode && !getWasKilled() && !getDumpedCore();}
+    /// True only for a process seen to exit normally with return code 0,
+    /// not for one which failed to start, was not waited for or was killed
+    bool exitedOk() const {
+      return (exitFlags & PROCESS_EXITED) && !returnCode && !getWasKilled() &&
+        !getDumpedCore();
+    }
 
     unsigned createPipe(bool toChild);
 
