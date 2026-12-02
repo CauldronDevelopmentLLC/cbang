@@ -38,6 +38,10 @@
 //
 //   httpEcho <port>
 //   httpEcho client <port>
+//   httpEcho refused <unix socket path>
+//
+// Refused mode requests a Unix socket nothing listens on, which fails at
+// once, and reports whether the request's callback was called.
 
 #include <cbang/Catch.h>
 #include <cbang/Exception.h>
@@ -93,6 +97,33 @@ int client(uint16_t port) {
 }
 
 
+int refused(const string &path) {
+  Logger::instance().setLogToScreen(false); // The failure is logged, expected
+  Event::Base base;
+  HTTP::Client client(base);
+  bool called = false;
+
+  auto pr = client.call(URI::fromAddress("http", "unix:" + path, "/"),
+                        HTTP::Method::HTTP_GET,
+    [&] (HTTP::Request &req) {
+      cout << "refused: callback, connection error "
+           << (req.getConnectionError() ? "set" : "none") << endl;
+      called = true;
+      base.loopExit();
+    });
+
+  pr->send();
+
+  auto guard = base.newEvent([&] () {base.loopExit();});
+  guard->add(5);
+
+  base.dispatch();
+
+  if (!called) cout << "refused: no callback" << endl;
+  return called ? 0 : 1;
+}
+
+
 int main(int argc, char *argv[]) {
   try {
     Logger::instance().setScreenStream(cerr);
@@ -101,6 +132,8 @@ int main(int argc, char *argv[]) {
 
     if (argc == 3 && string(argv[1]) == "client")
       return client(String::parseU16(argv[2]));
+
+    if (argc == 3 && string(argv[1]) == "refused") return refused(argv[2]);
 
     if (argc != 2) {
       cerr << "Usage: " << argv[0] << " <port>" << endl;
