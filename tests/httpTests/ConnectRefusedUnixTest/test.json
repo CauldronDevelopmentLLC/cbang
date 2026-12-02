@@ -1,0 +1,1 @@
+{"command": "%(suite-dir)s/httpEcho", "args": ["refused", "/nonexistent/no-server.sock"], "notes": "A request to a Unix socket nobody listens on fails at once and must still get its callback."}
