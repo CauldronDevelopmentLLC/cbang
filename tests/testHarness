@@ -223,10 +223,18 @@ def quote_cmd(command):
 
 def execute_proc(command, timeout, **kwargs):
   try:
-    # Check for .exe, needed in Windows cross compiled environments on Linux
-    command = split_cmd_line(command)
-    if not os.path.isfile(command[0]) and os.path.isfile(command[0] + '.exe'):
-      command[0] += '.exe'
+    if kwargs.get('shell'):
+      # A shell runs one command line.  Given a list, POSIX shells run only
+      # its first item and pass the rest as $0, $1, ... to the shell.
+      if not isinstance(command, str): command = quote_cmd(command)
+
+    else:
+      # Check for .exe, needed in Windows cross compiled environments on
+      # Linux
+      command = split_cmd_line(command)
+      if not os.path.isfile(command[0]) and \
+         os.path.isfile(command[0] + '.exe'):
+        command[0] += '.exe'
 
     # On POSIX, run in a new session so we can kill the whole process group
     # on timeout (children of the test binary too).
@@ -246,7 +254,8 @@ def execute_proc(command, timeout, **kwargs):
       raise Exception('Timed out')
 
   except Exception as e:
-    raise Exception('Running: ' + ' '.join(command) + '\nCaused by:' + str(e))
+    if not isinstance(command, str): command = quote_cmd(command)
+    raise Exception('Running: ' + command + '\nCaused by:' + str(e))
 
 
 def remove_tree(path):
