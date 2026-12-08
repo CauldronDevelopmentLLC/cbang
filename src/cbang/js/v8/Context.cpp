@@ -51,7 +51,8 @@ Value Context::eval(const InputSource &src) {
   string filename = src.getName();
   if (!filename.empty()) origin = Value::createString(filename);
 
-#if V8_MAJOR_VERSION < 10 || (V8_MAJOR_VERSION >= 12 && V8_MINOR_VERSION > 6)
+#if V8_MAJOR_VERSION < 10 || 12 < V8_MAJOR_VERSION || \
+  (V8_MAJOR_VERSION == 12 && 6 < V8_MINOR_VERSION)
   v8::ScriptOrigin sOrigin(origin);
 #else
   v8::ScriptOrigin sOrigin(Value::getIso(), origin);

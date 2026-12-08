@@ -40,6 +40,6 @@
 #include <cstdio>
 #define V8STDINT_H_
 
-#define V8_ENABLE_CHECKS
+#define V8_ENABLE_CHECKS 1
 
 #include <v8.h>
