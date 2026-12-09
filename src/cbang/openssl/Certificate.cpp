@@ -47,6 +47,7 @@
 #include <openssl/x509v3.h>
 #include <openssl/opensslv.h>
 
+#include <memory>
 #include <sstream>
 
 using namespace cb;
@@ -190,7 +191,7 @@ bool Certificate::expiredIn(unsigned secs) const {
 
 
 void Certificate::setIssuer(const Certificate &issuer) {
-  X509_NAME *name = X509_get_subject_name(issuer.cert);
+  auto *name = X509_get_subject_name(issuer.cert);
   if (!name) THROW("Failed to get issuer name: " << SSL::getErrorStr());
 
   if (!X509_set_issuer_name(cert, name))
@@ -199,23 +200,35 @@ void Certificate::setIssuer(const Certificate &issuer) {
 
 
 void Certificate::addNameEntry(const string &name, const string &value) {
+  auto *subject = X509_get_subject_name(cert);
+  if (!subject)
+    THROW("Failed to get certificate subject name: " << SSL::getErrorStr());
 
-  if (!X509_NAME_add_entry_by_txt(X509_get_subject_name(cert), name.c_str(),
-                                  MBSTRING_ASC, (uint8_t *)value.c_str(), -1,
-                                  -1, 0))
+  // X509_set_subject_name() stores its own copy, so ours is freed on return
+  unique_ptr<X509_NAME, decltype(&X509_NAME_free)>
+    copy(X509_NAME_dup(subject), X509_NAME_free);
+  if (!copy)
+    THROW("Failed to duplicate certificate subject name: "
+          << SSL::getErrorStr());
+
+  if (!X509_NAME_add_entry_by_txt(copy.get(), name.c_str(), MBSTRING_ASC,
+                                  (uint8_t *)value.c_str(), -1, -1, 0))
     THROW("Failed to add certificate name entry '" << name << "'='" << value
            << "': " << SSL::getErrorStr());
+
+  if (!X509_set_subject_name(cert, copy.get()))
+    THROW("Failed to set certificate subject name: " << SSL::getErrorStr());
 }
 
 
 string Certificate::getNameEntry(const string &name) const {
-  X509_NAME *subject = X509_get_subject_name(cert);
+  auto *subject = X509_get_subject_name(cert);
 
   if (!subject) THROW("Failed to get certificate subject name");
 
   for (int i = 0; i < X509_NAME_entry_count(subject); i++) {
-    X509_NAME_ENTRY *entry = X509_NAME_get_entry(subject, i);
-    ASN1_OBJECT *obj = X509_NAME_ENTRY_get_object(entry);
+    auto *entry = X509_NAME_get_entry(subject, i);
+    auto *obj = X509_NAME_ENTRY_get_object(entry);
     int nid = OBJ_obj2nid(obj);
 
     if (OBJ_nid2sn(nid) == name)
@@ -232,7 +245,7 @@ bool Certificate::hasExtension(const string &name) const {
 
 
 string Certificate::getExtension(const string &name) const {
-  X509_EXTENSION *ext =
+  auto *ext =
     X509_get_ext(cert, X509_get_ext_by_NID(cert, SSL::findObject(name), -1));
   if (!ext) THROW("Extension '" << name << "' not in certificate");
 
