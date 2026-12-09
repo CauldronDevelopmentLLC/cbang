@@ -419,7 +419,7 @@ void Subprocess::exec(const vector<string> &_args, unsigned flags,
       for (unsigned i = 3; i < pipes.size(); i++)
         getPipe(i).setSize(size);
     }
-  } CATCH_ERROR;
+  } CATCH_DEBUG(3); // Best effort, e.g. over the user's pipe-user-pages-soft
 
 #else // F_SETPIPE_SZ
   if (flags & MAX_PIPE_SIZE)
