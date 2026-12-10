@@ -37,6 +37,7 @@
 #include "SysError.h"
 
 #include <cbang/Exception.h>
+#include <cbang/Errors.h>
 #include <cbang/String.h>
 #include <cbang/SmartPointer.h>
 
@@ -49,6 +50,7 @@
 #include <cbang/util/ResourceManager.h>
 #include <cbang/thread/Thread.h>
 #include <cbang/io/IOStream.h>
+#include <cbang/util/SmartFunction.h>
 
 #include <cerrno>
 #include <cstring>
@@ -92,6 +94,7 @@
 #include <fstream>
 #include <iomanip>
 #include <vector>
+#include <algorithm>
 
 #include <fcntl.h>
 #include <sys/types.h>
@@ -118,6 +121,50 @@ namespace {
 }
 
 static createFile_t createFile = defaultCreateFile;
+
+
+// Errors of C runtime calls, which on Windows do not set GetLastError()
+#ifdef _WIN32
+#define CRT_ERROR strerror(errno)
+#else
+#define CRT_ERROR SysError()
+#endif
+
+
+namespace {
+  FileType toFileType(const fs::file_status &status) {
+    if (fs::is_symlink(status))      return FILE_TYPE_SYMLINK;
+    if (fs::is_regular_file(status)) return FILE_TYPE_REGULAR;
+    if (fs::is_directory(status))    return FILE_TYPE_DIRECTORY;
+    if (fs::exists(status))          return FILE_TYPE_OTHER;
+    return FILE_TYPE_NONE;
+  }
+
+
+#ifndef _WIN32
+  int toRLimit(ResourceType resource) {
+    switch (resource) {
+    case RESOURCE_ADDRESS_SPACE: return RLIMIT_AS;
+    case RESOURCE_CPU_TIME:      return RLIMIT_CPU;
+    case RESOURCE_CORE_SIZE:     return RLIMIT_CORE;
+    case RESOURCE_OPEN_FILES:    return RLIMIT_NOFILE;
+    }
+
+    THROW("Invalid resource " << (int)resource);
+  }
+
+
+  uint64_t fromRLim(rlim_t x) {
+    return x == RLIM_INFINITY ? ResourceLimit::UNLIMITED : (uint64_t)x;
+  }
+
+
+  rlim_t toRLim(uint64_t x) {
+    return (RLIM_INFINITY <= x || x == ResourceLimit::UNLIMITED) ?
+      RLIM_INFINITY : (rlim_t)x;
+  }
+#endif // !_WIN32
+}
 
 
 namespace cb {
@@ -582,6 +629,37 @@ namespace cb {
     }
 
 
+    vector<DirectoryEntry> listDirectoryEntries(const string &path) {
+      vector<DirectoryEntry> entries;
+
+      // error_code instead of exceptions for plain messages
+      boost::system::error_code ec;
+      fs::directory_iterator it(path, ec), end;
+      if (ec)
+        THROW("Failed to open directory '" << path << "': " << ec.message());
+
+      while (it != end) {
+        fs::file_status status = it->symlink_status(ec);
+        if (ec) THROW("Failed to stat '" << it->path().string() << "': "
+                      << ec.message());
+
+        entries.push_back(DirectoryEntry{it->path().filename().string(),
+              toFileType(status)});
+
+        it.increment(ec);
+        if (ec) THROW("Failed to read directory '" << path << "': "
+                      << ec.message());
+      }
+
+      sort(entries.begin(), entries.end(),
+           [] (const DirectoryEntry &a, const DirectoryEntry &b) {
+             return a.name < b.name;
+           });
+
+      return entries;
+    }
+
+
     void rmtree(const string &path) {
       if (!exists(path)) return;
       if (!isDirectory(path) || isLink(path)) return (void)unlink(path);
@@ -630,6 +708,39 @@ namespace cb {
 
       if (setrlimit(RLIMIT_NOFILE, &rlim))
         THROW("Failed to set open file limit");
+#endif
+    }
+
+
+    ResourceLimit getResourceLimit(ResourceType resource) {
+#ifdef _WIN32
+      THROW(CBANG_FUNC << "() not supported on Windows");
+
+#else
+      struct rlimit rlim;
+      if (getrlimit(toRLimit(resource), &rlim))
+        THROW("Failed to get resource limit: " << SysError());
+
+      ResourceLimit limit;
+      limit.soft = fromRLim(rlim.rlim_cur);
+      limit.hard = fromRLim(rlim.rlim_max);
+
+      return limit;
+#endif
+    }
+
+
+    void setResourceLimit(ResourceType resource, const ResourceLimit &limit) {
+#ifdef _WIN32
+      THROW(CBANG_FUNC << "() not supported on Windows");
+
+#else
+      struct rlimit rlim;
+      rlim.rlim_cur = toRLim(limit.soft);
+      rlim.rlim_max = toRLim(limit.hard);
+
+      if (setrlimit(toRLimit(resource), &rlim))
+        THROW("Failed to set resource limit: " << SysError());
 #endif
     }
 
@@ -1260,6 +1371,89 @@ namespace cb {
 
     string read(const string &filename, uint64_t length) {
       return read(*iopen(filename), length);
+    }
+
+
+    string readFile(const string &filename, uint64_t maxLength,
+                    unsigned flags) {
+#ifdef _WIN32
+      if ((flags & READ_NO_FOLLOW) && isLink(filename))
+        THROW("'" << filename << "' is a symbolic link");
+
+      int fd = ::_open(filename.c_str(), _O_RDONLY | _O_BINARY);
+      if (fd == -1)
+        THROW("Failed to open '" << filename << "': " << CRT_ERROR);
+      SmartFunction closeFD([fd] {::_close(fd);});
+
+      struct _stat64 st;
+      if (_fstat64(fd, &st))
+        THROW("Failed to stat '" << filename << "': " << CRT_ERROR);
+      bool regular = (st.st_mode & _S_IFMT) == _S_IFREG;
+
+#else // _WIN32
+      // O_NONBLOCK so that opening a FIFO does not wait for a writer.  It
+      // does not change reading regular files.
+      int oflags = O_RDONLY | O_CLOEXEC | O_NOCTTY;
+      if (flags & READ_NO_FOLLOW) oflags |= O_NOFOLLOW;
+      if (flags & READ_REGULAR_ONLY) oflags |= O_NONBLOCK;
+
+      int fd = ::open(filename.c_str(), oflags);
+      if (fd == -1) {
+        // FreeBSD says EMLINK
+        if ((flags & READ_NO_FOLLOW) && (errno == ELOOP || errno == EMLINK) &&
+            isLink(filename))
+          THROW("'" << filename << "' is a symbolic link");
+        THROW("Failed to open '" << filename << "': " << SysError());
+      }
+      SmartFunction closeFD([fd] {::close(fd);});
+
+      struct stat st;
+      if (fstat(fd, &st))
+        THROW("Failed to stat '" << filename << "': " << SysError());
+      bool regular = S_ISREG(st.st_mode);
+#endif // !_WIN32
+
+      if ((flags & READ_REGULAR_ONLY) && !regular)
+        THROW("'" << filename << "' is not a regular file");
+
+      // The size is only a hint, the file may change while reading it
+      uint64_t hint = regular ? st.st_size : 0;
+      if (maxLength < hint)
+        LIMIT_ERROR("'" << filename << "' is larger than " << maxLength
+                    << " bytes");
+
+      // Room for one more byte than allowed, to see that it is too long
+      uint64_t cap = maxLength == ~(uint64_t)0 ? maxLength : maxLength + 1;
+      string data;
+      uint64_t offset = 0;
+
+      while (true) {
+        if (offset == data.size()) {
+          uint64_t size = std::max<uint64_t>(offset ? offset * 2 : hint + 1,
+                                             4096);
+          data.resize(std::min(size, cap)); // Throws if memory runs out
+        }
+
+        uint64_t count = std::min<uint64_t>(data.size() - offset, 1 << 30);
+#ifdef _WIN32
+        int ret = ::_read(fd, &data[offset], (unsigned)count);
+#else
+        ssize_t ret = ::read(fd, &data[offset], count);
+#endif
+
+        if (ret == -1 && errno == EINTR) continue;
+        if (ret == -1)
+          THROW("Failed to read '" << filename << "': " << CRT_ERROR);
+        if (!ret) break;
+
+        offset += ret;
+        if (maxLength < offset)
+          LIMIT_ERROR("'" << filename << "' is larger than " << maxLength
+                      << " bytes");
+      }
+
+      data.resize(offset);
+      return data;
     }
 
 

@@ -37,5 +37,6 @@ env.Append(CPPPATH = ['#'])
 
 p1 = env.Program('bfencdec', ['bfencdec.cpp']);
 p2 = env.Program('compress', ['compress.cpp']);
+p3 = env.Program('decompress', ['decompress.cpp']);
 
-Return('p1 p2')
+Return('p1 p2 p3')

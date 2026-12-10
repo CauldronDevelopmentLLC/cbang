@@ -176,8 +176,9 @@ void Connection::connect(
 
       } CATCH_WARNING;
 
-      close();
+      // Report first, close() would drop pending requests unanswered
       onConnect(false);
+      close();
     };
 
     // Start async DNS lookup (short-circuits literal addresses)
@@ -186,9 +187,8 @@ void Connection::connect(
 
   } CATCH_ERROR;
 
-  close();
-
   onConnect(false);
+  close();
 }
 
 

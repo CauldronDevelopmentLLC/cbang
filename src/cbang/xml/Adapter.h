@@ -33,6 +33,7 @@
 #pragma once
 
 #include "Handler.h"
+#include "ParseOptions.h"
 
 #include <string>
 #include <vector>
@@ -43,6 +44,9 @@ namespace cb {
       std::vector<Handler *> handlers;
       std::string filename;
 
+    protected:
+      ParseOptions options;
+
     public:
       virtual ~Adapter() {}
 
@@ -51,7 +55,10 @@ namespace cb {
       Handler &getHandler();
 
       void setFilename(const std::string &x) {filename = x;}
-      const std::string &getFilename() {return filename;}
+      const std::string &getFilename() const {return filename;}
+
+      void setOptions(const ParseOptions &x) {options = x;}
+      const ParseOptions &getOptions() const {return options;}
 
       void read(const std::string &filename);
       virtual void read(std::istream &stream) = 0;

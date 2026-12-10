@@ -1,0 +1,8 @@
+POST /api/v1/chat HTTP/1.1
+Host: openrouter.ai
+authorization: Bearer sk-or-secret
+Cookie: sid=abc123
+Content-Type: application/json
+Set-Cookie: sid=xyz; HttpOnly
+
+{"Authorization": "kept in the body"}

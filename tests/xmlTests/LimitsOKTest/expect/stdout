@@ -1,0 +1,5 @@
+a
+  text 'ab'
+  b x='<<<' y='2'
+    text 'cdef'
+  text 'cd'

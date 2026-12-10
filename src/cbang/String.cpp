@@ -46,6 +46,23 @@
 #include <cctype>
 #include <cstdarg>
 #include <cmath>
+#include <clocale>
+#include <iomanip>
+
+#if defined(__has_include)
+#if __has_include(<charconv>)
+#include <charconv>
+#endif
+#endif
+
+// Floating point std::from_chars() is missing from older libc++ and libstdc++
+#if defined(__cpp_lib_to_chars) && 201611L <= __cpp_lib_to_chars
+#define CBANG_HAVE_FROM_CHARS_FP
+#endif
+
+#if defined(__APPLE__) || defined(__FreeBSD__)
+#include <xlocale.h> // strtod_l()
+#endif
 
 using namespace std;
 using namespace cb;
@@ -377,6 +394,215 @@ bool String::isInteger(const string &s) {return isU64(s,    true);}
 bool String::isNumber(const string &s)  {return isDouble(s, true);}
 
 
+namespace {
+  bool isDecimalDigit(char c) {return '0' <= c && c <= '9';}
+
+
+  size_t decimalDigits(const string &s, size_t i) {
+    size_t n = 0;
+    while (i + n < s.length() && isDecimalDigit(s[i + n])) n++;
+    return n;
+  }
+
+
+  // Locale independent strtod() and strtof() for already validated strings
+#ifdef _WIN32
+  _locale_t getCLocale() {
+    static _locale_t l = _create_locale(LC_NUMERIC, "C");
+    if (!l) CBANG_THROW("Failed to create C locale");
+    return l;
+  }
+
+  void strtoC(const char *s, char **end, double &x) {
+    x = _strtod_l(s, end, getCLocale());
+  }
+
+  void strtoC(const char *s, char **end, float &x) {
+    x = _strtof_l(s, end, getCLocale());
+  }
+
+#else
+  locale_t getCLocale() {
+    static locale_t l = newlocale(LC_NUMERIC_MASK, "C", (locale_t)0);
+    if (!l) CBANG_THROW("Failed to create C locale");
+    return l;
+  }
+
+  void strtoC(const char *s, char **end, double &x) {
+    x = strtod_l(s, end, getCLocale());
+  }
+
+  void strtoC(const char *s, char **end, float &x) {
+    x = strtof_l(s, end, getCLocale());
+  }
+#endif
+
+
+  template <typename T>
+  String::StrictResult parseStrictImpl(const string &s, T &value, true_type) {
+    size_t i = 0;
+    bool negative = false;
+    if (i < s.length() && (s[i] == '+' || s[i] == '-'))
+      negative = s[i++] == '-';
+
+    size_t n = decimalDigits(s, i);
+    if (!n || i + n != s.length()) return String::STRICT_INVALID;
+
+    // Largest magnitude allowed, -0 is allowed for unsigned types
+    uint64_t limit = (uint64_t)numeric_limits<T>::max();
+    if (negative) limit = numeric_limits<T>::is_signed ? limit + 1 : 0;
+
+    uint64_t x = 0;
+    for (; i < s.length(); i++) {
+      unsigned d = s[i] - '0';
+      if (limit < d || (limit - d) / 10 < x) return String::STRICT_RANGE;
+      x = x * 10 + d;
+    }
+
+    if (!negative || !x) value = (T)x;
+    else value = (T)(-(int64_t)(x - 1) - 1);
+
+    return String::STRICT_OK;
+  }
+
+
+  template <typename T>
+  String::StrictResult parseStrictImpl(const string &s, T &value, false_type) {
+    // Validate the grammar, from_chars() and strtod() accept more
+    size_t i = 0;
+    if (i < s.length() && (s[i] == '+' || s[i] == '-')) i++;
+
+    bool nonZero = false;
+    size_t intDigits = decimalDigits(s, i);
+    for (size_t j = 0; j < intDigits; j++) nonZero |= s[i + j] != '0';
+    i += intDigits;
+
+    size_t fracDigits = 0;
+    if (i < s.length() && s[i] == '.') {
+      fracDigits = decimalDigits(s, ++i);
+      for (size_t j = 0; j < fracDigits; j++) nonZero |= s[i + j] != '0';
+      i += fracDigits;
+    }
+
+    if (!intDigits && !fracDigits) return String::STRICT_INVALID;
+
+    if (i < s.length() && (s[i] == 'e' || s[i] == 'E')) {
+      i++;
+      if (i < s.length() && (s[i] == '+' || s[i] == '-')) i++;
+      size_t expDigits = decimalDigits(s, i);
+      if (!expDigits) return String::STRICT_INVALID;
+      i += expDigits;
+    }
+
+    if (i != s.length()) return String::STRICT_INVALID;
+
+    // Convert
+    const char *end = s.data() + s.length();
+    T x = 0;
+    bool converted = false;
+
+#ifdef CBANG_HAVE_FROM_CHARS_FP
+    // from_chars() does not accept a leading '+'
+    auto r = from_chars(s.data() + (s[0] == '+'), end, x);
+    if (r.ec == errc() && r.ptr == end) converted = true;
+    else if (r.ec != errc::result_out_of_range) return String::STRICT_INVALID;
+    // Else let strtod() decide, implementations differ on subnormals
+#endif
+
+    if (!converted) {
+      char *strEnd = 0;
+      strtoC(s.c_str(), &strEnd, x);
+      if (strEnd != end) return String::STRICT_INVALID;
+    }
+
+    // Overflow or a non-zero number rounded to zero, ignore errno which
+    // some implementations set for subnormals
+    if (!isfinite(x) || (x == 0 && nonZero)) return String::STRICT_RANGE;
+
+    value = x;
+    return String::STRICT_OK;
+  }
+
+
+  string strictQuote(const string &s) {
+    return "'" + String::escapeC(String::ellipsis(s, 40)) + "'";
+  }
+
+
+  template <typename T>
+  string strictFormat(T x) {
+    ostringstream str;
+    // Unary + so 8-bit types print as numbers
+    str << setprecision(numeric_limits<T>::max_digits10) << +x;
+    return str.str();
+  }
+}
+
+
+template <typename T>
+String::StrictResult String::parseStrict(const string &s, T &value) {
+  return parseStrictImpl(s, value, typename is_integral<T>::type());
+}
+
+
+template <typename T>
+String::StrictResult String::parseStrict(const string &s, T &value, T min,
+                                         T max) {
+  T x;
+  StrictResult r = parseStrict(s, x);
+  if (r != STRICT_OK) return r;
+  if (x < min || max < x) return STRICT_RANGE;
+  value = x;
+  return STRICT_OK;
+}
+
+
+template <typename T>
+T String::parseStrict(const string &s) {
+  T x = 0;
+  StrictResult r = parseStrict(s, x);
+  if (r == STRICT_INVALID)
+    CBANG_THROWTX(ParseError, "Invalid number " << strictQuote(s), r);
+  if (r == STRICT_RANGE)
+    CBANG_THROWTX(ParseError, "Number out of range " << strictQuote(s), r);
+  return x;
+}
+
+
+template <typename T>
+T String::parseStrict(const string &s, T min, T max) {
+  T x = parseStrict<T>(s);
+  if (x < min || max < x)
+    CBANG_THROWTX(ParseError, "Number " << strictQuote(s) << " not in ["
+                  << strictFormat(min) << ", " << strictFormat(max) << "]",
+                  STRICT_RANGE);
+  return x;
+}
+
+
+namespace cb {
+#define CBANG_STRICT_TYPE(T)                                            \
+  template String::StrictResult String::parseStrict<T>(                 \
+    const string &, T &);                                               \
+  template String::StrictResult String::parseStrict<T>(                 \
+    const string &, T &, T, T);                                         \
+  template T String::parseStrict<T>(const string &);                    \
+  template T String::parseStrict<T>(const string &, T, T);
+
+  CBANG_STRICT_TYPE(int8_t);
+  CBANG_STRICT_TYPE(uint8_t);
+  CBANG_STRICT_TYPE(int16_t);
+  CBANG_STRICT_TYPE(uint16_t);
+  CBANG_STRICT_TYPE(int32_t);
+  CBANG_STRICT_TYPE(uint32_t);
+  CBANG_STRICT_TYPE(int64_t);
+  CBANG_STRICT_TYPE(uint64_t);
+  CBANG_STRICT_TYPE(double);
+  CBANG_STRICT_TYPE(float);
+#undef CBANG_STRICT_TYPE
+}
+
+
 string String::trimLeft(const string &s, const string &delims) {
   string::size_type start = s.find_first_not_of(delims);
 
@@ -518,6 +744,77 @@ bool String::startsWith(const string &s, const string &part) {
 
   return s.substr(0, part.length()) == part;
 }
+
+
+bool String::wildcardMatch(const string &s, const string &pattern) {
+  // Greedy, backtracking only to the last '*', so never exponential
+  size_t i = 0, j = 0;
+  size_t star = string::npos, mark = 0;
+
+  while (i < s.length()) {
+    if (j < pattern.length() && pattern[j] == '*') {
+      star = j++;
+      mark = i;
+
+    } else if (j < pattern.length() &&
+               (pattern[j] == '?' || pattern[j] == s[i])) {
+      i++;
+      j++;
+
+    } else if (star != string::npos) {
+      j = star + 1;
+      i = ++mark;
+
+    } else return false;
+  }
+
+  while (j < pattern.length() && pattern[j] == '*') j++;
+
+  return j == pattern.length();
+}
+
+
+size_t String::findInvalidUTF8(const char *s, size_t length) {
+  const uint8_t *p = (const uint8_t *)s;
+  size_t i = 0;
+
+  while (i < length) {
+    uint8_t c = p[i];
+    if (c < 0x80) {i++; continue;}
+
+    // Lead byte, the length and the valid range of the second byte, which
+    // excludes overlong forms, surrogates and code points above U+10FFFF
+    unsigned n;
+    uint8_t min = 0x80, max = 0xbf;
+
+    if (0xc2 <= c && c <= 0xdf) n = 2;
+    else if (0xe0 <= c && c <= 0xef) {
+      n = 3;
+      if (c == 0xe0) min = 0xa0;
+      if (c == 0xed) max = 0x9f;
+    } else if (0xf0 <= c && c <= 0xf4) {
+      n = 4;
+      if (c == 0xf0) min = 0x90;
+      if (c == 0xf4) max = 0x8f;
+    } else return i;
+
+    if (length - i < n || p[i + 1] < min || max < p[i + 1]) return i;
+    for (unsigned k = 2; k < n; k++)
+      if ((p[i + k] & 0xc0) != 0x80) return i;
+
+    i += n;
+  }
+
+  return npos;
+}
+
+
+size_t String::findInvalidUTF8(const string &s) {
+  return findInvalidUTF8(s.data(), s.length());
+}
+
+
+bool String::isValidUTF8(const string &s) {return findInvalidUTF8(s) == npos;}
 
 
 string String::bar(const string &title, unsigned width, const string &chars) {

@@ -1,0 +1,3 @@
+{
+  "command": "%(suite-dir)s/decompress bzip2 valid"
+}

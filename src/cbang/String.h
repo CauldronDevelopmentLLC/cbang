@@ -119,6 +119,30 @@ namespace cb {
     static bool isInteger(const std::string &s);
     static bool isNumber(const std::string &s);
 
+    // Strict parsing, for untrusted input.  Locale independent.  The whole
+    // string must match, no whitespace.  Integers: [+-]?D+ in the range of
+    // T.  Floating point: [+-]?(D+[.D*]|.D+)([eE][+-]?D+)?  No hex, inf or
+    // nan.  Rejected as out of range: overflow to infinity and a non-zero
+    // number which rounds to zero.  Subnormal results are accepted.
+    // Implemented for the types in StringParseTypes.def except bool.
+    enum StrictResult {
+      STRICT_OK,
+      STRICT_INVALID, ///< Does not match the grammar
+      STRICT_RANGE,   ///< Not representable by T or not in [min, max]
+    };
+
+    /// On STRICT_OK sets @param value, otherwise leaves it unchanged.
+    template <typename T>
+    static StrictResult parseStrict(const std::string &s, T &value);
+    template <typename T>
+    static StrictResult parseStrict(const std::string &s, T &value, T min,
+                                    T max);
+
+    /// Throws cb::ParseError (Errors.h) with the StrictResult as its code.
+    template <typename T> static T parseStrict(const std::string &s);
+    template <typename T>
+    static T parseStrict(const std::string &s, T min, T max);
+
     // Transformations
     static std::string trimLeft(const std::string &s,
                                 const std::string &delims = DEFAULT_DELIMS);
@@ -140,6 +164,19 @@ namespace cb {
 
     static bool endsWith(const std::string &s, const std::string &part);
     static bool startsWith(const std::string &s, const std::string &part);
+    /// True if all of 's' matches 'pattern', where '*' matches any run of
+    /// characters, possibly empty, and '?' any one character.  Every other
+    /// character, '/' and a leading '.' included, matches only itself.  No
+    /// escapes or brackets.  At most O(s.length() * pattern.length()) time.
+    static bool wildcardMatch(const std::string &s,
+                              const std::string &pattern);
+    /// The offset of the first byte which does not start a valid UTF-8
+    /// character, or npos if all of it is valid.  Strict, as RFC 3629: no
+    /// overlong forms, surrogates (U+D800-U+DFFF), code points above
+    /// U+10FFFF or truncated sequences.  NUL is valid, as U+0000.
+    static std::size_t findInvalidUTF8(const char *s, std::size_t length);
+    static std::size_t findInvalidUTF8(const std::string &s);
+    static bool isValidUTF8(const std::string &s);
     static std::string bar(const std::string &title = "", unsigned width = 80,
                            const std::string &chars = "*");
     static std::string hexdump(const char *data, unsigned size);

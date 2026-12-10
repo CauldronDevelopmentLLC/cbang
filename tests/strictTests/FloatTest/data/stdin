@@ -1,0 +1,12 @@
+float 0
+float -1.5
+float 0.1
+float 3.4028234e38
+float -3.4028234e38
+float 3.5e38
+float 1e-40
+float 1.4e-45
+float 0.7e-45
+float 1e-50
+float nan
+float 1e

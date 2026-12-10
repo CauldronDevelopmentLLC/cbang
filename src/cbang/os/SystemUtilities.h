@@ -56,6 +56,39 @@ namespace cb {
     extern const char path_delimiter;
     extern const std::string library_path;
 
+    enum FileType {
+      FILE_TYPE_NONE,      // Does not exist, e.g. removed meanwhile
+      FILE_TYPE_REGULAR,
+      FILE_TYPE_DIRECTORY,
+      FILE_TYPE_SYMLINK,
+      FILE_TYPE_OTHER,     // Device, FIFO, socket, ...
+    };
+
+    struct DirectoryEntry {
+      std::string name; // Without the directory
+      FileType type;    // The entry's own type, links are not followed
+    };
+
+    /// Flags for readFile()
+    enum {
+      READ_REGULAR_ONLY = 1 << 0, // Refuse anything but a regular file
+      READ_NO_FOLLOW    = 1 << 1, // Refuse a symbolic link
+    };
+
+    /// Resources for getResourceLimit() and setResourceLimit()
+    enum ResourceType {
+      RESOURCE_ADDRESS_SPACE, // Bytes of virtual memory
+      RESOURCE_CPU_TIME,      // Seconds, SIGXCPU at soft, SIGKILL at hard
+      RESOURCE_CORE_SIZE,     // Bytes of a core dump, 0 for none
+      RESOURCE_OPEN_FILES,
+    };
+
+    struct ResourceLimit {
+      static constexpr uint64_t UNLIMITED = ~(uint64_t)0;
+      uint64_t soft = UNLIMITED;
+      uint64_t hard = UNLIMITED;
+    };
+
     // Path
     std::string basename(const std::string &path);
     std::string dirname(const std::string &path);
@@ -102,6 +135,10 @@ namespace cb {
     void listDirectory(std::vector<std::string> &paths, const std::string &path,
                        const std::string &pattern = ".*",
                        unsigned maxDepth = 1, bool listDirs = false);
+    /// All entries of directory 'path', except "." and "..", sorted by name.
+    /// Unlike listDirectory(), lists every type, does not recurse and
+    /// reports each entry's type without following links.
+    std::vector<DirectoryEntry> listDirectoryEntries(const std::string &path);
     void rmtree(const std::string &path);
 
     // File
@@ -111,6 +148,10 @@ namespace cb {
 
     unsigned getMaxFiles();
     void setMaxFiles(unsigned files);
+    /// See getrlimit(2).  ResourceLimit::UNLIMITED for none.  Not supported
+    /// on Windows.
+    ResourceLimit getResourceLimit(ResourceType resource);
+    void setResourceLimit(ResourceType resource, const ResourceLimit &limit);
     uint64_t getFileSize(const std::string &filename);
     uint64_t getModificationTime(const std::string &filename);
     bool unlink(const std::string &filename);
@@ -131,6 +172,14 @@ namespace cb {
           bool autoCompression = false);
     std::string read(std::istream &stream, uint64_t length = ~0);
     std::string read(const std::string &filename, uint64_t length = ~0);
+    /// Read all of 'filename'.  Unlike read(), which returns the first
+    /// 'length' bytes, a file longer than 'maxLength' throws LimitError.
+    /// 'flags' are READ_* flags.  READ_NO_FOLLOW and READ_REGULAR_ONLY check
+    /// the opened file, so the file cannot be swapped after the check.  On
+    /// Windows links are checked before opening, which is not race free.
+    std::string readFile(const std::string &filename,
+                         uint64_t maxLength = ~(uint64_t)0,
+                         unsigned flags = 0);
     std::string getline(std::istream &stream, uint64_t length = 1024);
     void truncate(const std::string &path, unsigned long length);
     void chmod(const std::string &path, unsigned mode);

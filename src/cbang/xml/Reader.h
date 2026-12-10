@@ -33,6 +33,7 @@
 #pragma once
 
 #include "Processor.h"
+#include "ParseOptions.h"
 
 #include <string>
 #include <vector>
@@ -45,10 +46,12 @@ namespace cb {
     class HandlerFactory;
     class XIncludeHandler;
 
-    /// Used to read the XML files.  Also handles <include> tags.
+    /// Used to read the XML files.  Also handles <include> tags, unless
+    /// disabled in the ParseOptions.
     class Reader : public Processor {
       bool skipRoot;
       unsigned depth;
+      ParseOptions options;
 
       struct HandlerRecord;
       std::vector<HandlerRecord> handlers;
@@ -58,6 +61,10 @@ namespace cb {
     public:
       Reader(bool skipRoot = true);
       virtual ~Reader();
+
+      /// Applies to included files too, each counted separately
+      void setOptions(const ParseOptions &options);
+      const ParseOptions &getOptions() const {return options;}
 
       void read(const std::string &filename, Handler *handler);
       void read(std::istream &stream, Handler *handler);
