@@ -58,6 +58,7 @@ namespace cb {
       typedef std::vector<SmartPointer<Nameserver>> servers_t;
       servers_t servers;
       uint64_t lastSystemNSInit = 0;
+      uint64_t lastSystemNSRefresh = 0;
       std::vector<SockAddr> systemNS;
       std::vector<SockAddr> changedSystemNS;
 

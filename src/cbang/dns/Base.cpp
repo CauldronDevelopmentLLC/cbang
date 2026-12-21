@@ -71,8 +71,14 @@ Base::~Base() {}
 
 
 void Base::initSystemNameservers() {
-  if (lastSystemNSInit && Time::now() - lastSystemNSInit < 5) return;
-  lastSystemNSInit = Time::now();
+  // Refreshes must not delay recovery after the last system server fails.
+  uint64_t now   = Time::now();
+  bool init      = servers.empty();
+  uint64_t &last = init ? lastSystemNSInit : lastSystemNSRefresh;
+
+  if (last && now - last < 5) return;
+  last = now;
+  if (init) lastSystemNSRefresh = now;
 
   // Nameservers added by hand, with addNameserver() or CBANG_DNS, are all
   // that is used; the system configuration is then left alone.
