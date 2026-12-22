@@ -31,7 +31,7 @@
 \******************************************************************************/
 
 // Decompresses damaged data and reports what a reader sees.  Usage:
-//   decompress <bzip2|lz4|gzip|zlib> <case>
+//   decompress <bzip2|lz4|zstd|gzip|zlib> <case>
 // Cases: valid, empty, truncated, half, corrupt, trailing, concatenated and
 // garbage.
 

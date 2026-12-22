@@ -48,6 +48,7 @@ def configure_deps(conf, local = True, with_openssl = True,
     conf.CBConfig('ZLib', not local)
     conf.CBConfig('bzip2', not local)
     conf.CBConfig('lz4', not local)
+    conf.CBConfig('zstd', not local)
     conf.CBConfig('XML', not local)
     conf.CBConfig('sqlite3', not local)
     conf.CBConfig('libyaml', not local)
@@ -165,7 +166,7 @@ def generate(env):
         ('debug_level', 'Set log debug level', 1))
 
     env.CBLoadTools('''sqlite3 openssl pthreads valgrind osx ZLib bzip2 lz4
-        XML v8 event re2 libyaml leveldb'''.split(), GetHome() + '/..')
+        zstd XML v8 event re2 libyaml leveldb'''.split(), GetHome() + '/..')
 
 
 def exists(env):

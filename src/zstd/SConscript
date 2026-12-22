@@ -1,0 +1,9 @@
+Import('*')
+env = env.Clone()
+
+lib = env.Library('#/lib/zstd', 'zstd.c')
+
+hdrs = env.Install(dir = '#/include', source = Glob('zstd*.h'))
+Depends(lib, hdrs)
+
+Return('lib')

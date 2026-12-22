@@ -211,7 +211,7 @@ under "Logging":
 | `log-rotate-dir` | `logs` | Directory for rotated logs |
 | `log-rotate-max` | 0 | Keep at most N rotated files |
 | `log-rotate-period` | 0 | Re-rotate every N seconds (0 = startup only) |
-| `log-rotate-compression` | NONE | `NONE`, `GZIP`, `BZIP2`, `ZSTD`, `XZ` |
+| `log-rotate-compression` | NONE | `NONE`, `BZIP2`, `ZLIB`, `GZIP`, `LZ4`, `ZSTD` |
 | `log-time` | true | Print time on each line |
 | `log-date` | false | Print date on each line |
 | `log-date-periodically` | 0 | Date heading every N seconds |

@@ -47,6 +47,8 @@ namespace cb {
     if (String::endsWith(path, ".gz") || String::endsWith(path, ".gzip"))
       return Compression::COMPRESSION_GZIP;
     if (String::endsWith(path, ".lz4")) return Compression::COMPRESSION_LZ4;
+    if (String::endsWith(path, ".zst") || String::endsWith(path, ".zstd"))
+      return Compression::COMPRESSION_ZSTD;
 
     return Compression::COMPRESSION_NONE;
   }
@@ -58,6 +60,7 @@ namespace cb {
     case Compression::COMPRESSION_ZLIB:  return ".zlib";
     case Compression::COMPRESSION_GZIP:  return ".gz";
     case Compression::COMPRESSION_LZ4:   return ".lz4";
+    case Compression::COMPRESSION_ZSTD:  return ".zst";
     case Compression::COMPRESSION_NONE:  return "";
     case Compression::COMPRESSION_AUTO:  break;
     }

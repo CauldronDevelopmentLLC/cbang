@@ -1,0 +1,6 @@
+{
+  "command": "%(suite-dir)s/compress test.txt test.zst",
+  "checks": ["standard",
+             ["min_size", "test.zst", 20],
+             ["max_size", "test.zst", 60]]
+}

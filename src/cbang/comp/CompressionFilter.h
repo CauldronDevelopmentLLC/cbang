@@ -37,6 +37,8 @@
 #include "BZip2Decompressor.h"
 #include "LZ4Compressor.h"
 #include "LZ4Decompressor.h"
+#include "ZstdCompressor.h"
+#include "ZstdDecompressor.h"
 
 #include <cbang/boost/StartInclude.h>
 #include <boost/iostreams/filter/zlib.hpp>
@@ -57,6 +59,8 @@ namespace cb {
       return filter.push(io::zlib_compressor());
     case Compression::COMPRESSION_LZ4:
       return filter.push(LZ4Compressor());
+    case Compression::COMPRESSION_ZSTD:
+      return filter.push(ZstdCompressor());
     case Compression::COMPRESSION_AUTO: break;
     }
 
@@ -76,6 +80,8 @@ namespace cb {
       return filter.push(io::zlib_decompressor());
     case Compression::COMPRESSION_LZ4:
       return filter.push(LZ4Decompressor());
+    case Compression::COMPRESSION_ZSTD:
+      return filter.push(ZstdDecompressor());
     case Compression::COMPRESSION_AUTO: break;
     }
 
