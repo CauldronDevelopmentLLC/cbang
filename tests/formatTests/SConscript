@@ -32,9 +32,6 @@
 
 Import('*')
 
-# Local includes
-env.Append(CPPPATH = ['#'])
-
 prog = env.Program('jsonfmt', 'jsonfmt.cpp');
 
 Return('prog')

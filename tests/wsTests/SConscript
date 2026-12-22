@@ -33,9 +33,6 @@
 
 Import('*')
 
-# Local includes
-env.Append(CPPPATH = ['#'])
-
 prog = env.Program('wsEcho', 'wsEcho.cpp');
 
 Return('prog')

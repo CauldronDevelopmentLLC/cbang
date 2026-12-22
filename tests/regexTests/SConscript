@@ -32,9 +32,6 @@
 
 Import('*')
 
-# Local includes
-env.Append(CPPPATH = ['#'])
-
 prog = env.Program('regex', 'regex.cpp');
 
 Return('prog')

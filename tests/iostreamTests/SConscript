@@ -32,9 +32,6 @@
 
 Import('*')
 
-# Local includes
-env.Append(CPPPATH = ['#'])
-
 p1 = env.Program('bfencdec', ['bfencdec.cpp']);
 p2 = env.Program('compress', ['compress.cpp']);
 p3 = env.Program('decompress', ['decompress.cpp']);
