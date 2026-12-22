@@ -61,6 +61,7 @@ namespace {
     case Compression::COMPRESSION_GZIP:  return "gzip";
     case Compression::COMPRESSION_BZIP2: return "bzip2";
     case Compression::COMPRESSION_LZ4:   return "lz4";
+    case Compression::COMPRESSION_ZSTD:  return "zstd";
     default: return 0;
     }
   }
@@ -350,6 +351,7 @@ void Request::outSetContentEncoding(Compression compression) {
   case COMPRESSION_GZIP:
   case COMPRESSION_BZIP2:
   case COMPRESSION_LZ4:
+  case COMPRESSION_ZSTD:
     outSet("Content-Encoding", getContentEncoding(compression));
     break;
   case COMPRESSION_AUTO: THROW("Unexpected compression method");
@@ -392,6 +394,7 @@ Compression Request::getRequestedCompression() const {
       else if (name == "zlib")  compression = COMPRESSION_ZLIB;
       else if (name == "bzip2") compression = COMPRESSION_BZIP2;
       else if (name == "lz4")   compression = COMPRESSION_LZ4;
+      else if (name == "zstd")  compression = COMPRESSION_ZSTD;
       else q = 0;
     }
 

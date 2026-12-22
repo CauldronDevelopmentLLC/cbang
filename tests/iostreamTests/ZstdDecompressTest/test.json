@@ -1,0 +1,4 @@
+{
+  "command": "%(suite-dir)s/compress test.zst test.txt",
+  "checks": ["standard", ["exists", "test.txt", 13]]
+}
