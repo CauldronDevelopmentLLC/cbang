@@ -35,7 +35,6 @@
 #include <cbang/Exception.h>
 
 #include <locale>
-#include <utility>  // std::move()
 #include <cstring> // memcpy()
 
 using namespace std;
@@ -106,53 +105,40 @@ string Base64::encode(const string &s) const {
 string Base64::encode(const char *_s, unsigned length) const {
   const uint8_t *s = (uint8_t *)_s;
   const uint8_t *end = s + length;
+  string result((size_t)length / 3 * 4 + 4, 0);
+  char *out = &result[0];
 
-  struct Result : public string {
-    unsigned col = 0;
-    unsigned width;
-
-    Result(unsigned length, unsigned width) : width(width) {
-      unsigned size = length / 3 * 4 + 4; // Not exact
-      if (width) size += (size / width) * 2;
-      reserve(size);
-    }
-
-    void append(char c) {
-      if (width) {
-        if (col == width) {
-          col = 1;
-          string::append("\r\n");
-
-        } else col++;
-      }
-
-      string::append(1, c);
-    }
-  };
-
-  Result result(length, width);
-  char pad = getPad();
-  int padding = 0;
-  uint8_t a, b, c;
-
-  while (s != end) {
-    a = *s++;
-    if (s == end) {c = b = 0; padding = 2;}
-    else {
-      b = *s++;
-      if (s == end) {c = 0; padding = 1;}
-      else c = *s++;
-    }
-
-    result.append(encode(a >> 2));
-    result.append(encode(a << 4 | b >> 4));
-    if (padding == 2) {if (pad) result.append(pad);}
-    else result.append(encode(b << 2 | c >> 6));
-    if (padding) {if (pad) result.append(pad);}
-    else result.append(encode(c));
+  for (; 3 <= end - s; s += 3) {
+    *out++ = encode(s[0] >> 2);
+    *out++ = encode(s[0] << 4 | s[1] >> 4);
+    *out++ = encode(s[1] << 2 | s[2] >> 6);
+    *out++ = encode(s[2]);
   }
 
-  return std::move(result);
+  if (s != end) {
+    bool two = end - s == 2;
+    uint8_t b = two ? s[1] : 0;
+    char pad = getPad();
+
+    *out++ = encode(s[0] >> 2);
+    *out++ = encode(s[0] << 4 | b >> 4);
+    if (two) *out++ = encode(b << 2);
+    else if (pad) *out++ = pad;
+    if (pad) *out++ = pad;
+  }
+
+  result.resize(out - &result[0]);
+  if (!width) return result;
+
+  string wrapped;
+  wrapped.reserve(result.length() + result.length() / width * 2);
+
+  for (size_t i = 0; i < result.length(); i += width) {
+    if (i) wrapped += "\r\n";
+    wrapped.append(result, i, width);
+  }
+
+  return wrapped;
 }
 
 
