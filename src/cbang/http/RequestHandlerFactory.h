@@ -58,10 +58,10 @@ namespace cb {
       template <typename T, typename Method>
       static SmartPointer<RequestHandler> create(T* obj, Method method) {
         return create([obj, method](auto&&... args) ->
-            decltype(std::invoke(method, obj,
+            decltype(std::mem_fn(method)(obj,
               std::forward<decltype(args)>(args)...)) {
-          return std::invoke(
-            method, obj, std::forward<decltype(args)>(args)...);
+          return std::mem_fn(method)(
+            obj, std::forward<decltype(args)>(args)...);
         });
       }
 
@@ -72,10 +72,10 @@ namespace cb {
           "T must inherit from Request");
 
         return create([method](Request &req, auto&&... args) ->
-            decltype(std::invoke(method, req.cast<T>(),
+            decltype(std::mem_fn(method)(req.cast<T>(),
               std::forward<decltype(args)>(args)...)) {
-          return std::invoke(
-            method, req.cast<T>(), std::forward<decltype(args)>(args)...);
+          return std::mem_fn(method)(
+            req.cast<T>(), std::forward<decltype(args)>(args)...);
         });
       }
     };

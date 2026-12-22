@@ -40,19 +40,21 @@ namespace cb {
 
   // Trait to extract Args... from any callable: lambda, std::function, or
   // function pointer.  Specializations cover the common cases.
-  template <typename F> struct callable_args;
+  template <typename F>
+  struct callable_args : callable_args<decltype(&F::operator())> {};
 
-  // std::function<void(Args...)>
   template <typename... Args>
-  struct callable_args<std::function<void(Args...)>> {
+  struct callable_args<void (*)(Args...)> {
     template <typename T>
     using weak_cb = WeakCallback<T, Args...>;
   };
 
-  // Non-const lambda / functor: deduce from operator()
-  template <typename F>
-  struct callable_args : callable_args<
-    decltype(std::function(std::declval<F>()))> {};
+  template <typename C, typename R, typename... Args>
+  struct callable_args<R (C::*)(Args...)> : callable_args<void (*)(Args...)> {};
+
+  template <typename C, typename R, typename... Args>
+  struct callable_args<R (C::*)(Args...) const> :
+    callable_args<void (*)(Args...)> {};
 
 
   template <typename T, typename... Args>
@@ -80,15 +82,13 @@ namespace cb {
 
   template <typename T, typename F>
   auto WeakCall(T *ptr, F &&cb) {
-    using cb_t = decltype(std::function(std::forward<F>(cb)));
-    return typename callable_args<cb_t>::template weak_cb<T>(
-      ptr, std::function(std::forward<F>(cb)));
+    return typename callable_args<std::decay_t<F>>::template weak_cb<T>(
+      ptr, std::forward<F>(cb));
   }
 
   template <typename T, typename F>
   auto WeakCall(const SmartPointer<T> &ptr, F &&cb) {
-    using cb_t = decltype(std::function(std::forward<F>(cb)));
-    return typename callable_args<cb_t>::template weak_cb<T>(
-      ptr, std::function(std::forward<F>(cb)));
+    return typename callable_args<std::decay_t<F>>::template weak_cb<T>(
+      ptr, std::forward<F>(cb));
   }
 }
