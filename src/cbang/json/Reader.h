@@ -49,6 +49,10 @@ namespace cb {
       std::istream &stream;
       bool strict;
 
+      // Read ahead by parseString(), up to and including a '"'
+      std::string ahead;
+      size_t aheadPos = 0;
+
       unsigned line = 0;
       unsigned column = 0;
 
@@ -76,7 +80,7 @@ namespace cb {
       void advance() {stream.get();}
       bool tryMatch(char c);
       char match(const char *chars);
-      bool good() const {return stream.good();}
+      bool good() const {return aheadPos < ahead.size() || stream.good();}
 
       const std::string parseKeyword();
       void parseNull();
@@ -87,6 +91,10 @@ namespace cb {
       void parseDict(Sink &sink, unsigned depth = 0);
 
       void error(const std::string &msg) const;
+
+    protected:
+      int peek();
+      void readPlain(std::string &s);
     };
 
 

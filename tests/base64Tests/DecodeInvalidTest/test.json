@@ -1,0 +1,4 @@
+{
+  "args": ["-d", "Y3VyZS5j!XJl"],
+  "checks": [["file", "return"]]
+}
