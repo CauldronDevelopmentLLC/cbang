@@ -58,7 +58,7 @@ namespace {
 
         if (!cd.isValid() || !cd.gpu || !cd.isIDValid()) continue;
 
-        auto &gpu = found.try_emplace(cd.getID(), cd.getID()).first->second;
+        auto &gpu = found.emplace(cd.getID(), cd.getID()).first->second;
         (gpu.*set)(cd);
 
         // Hardware IDs of GPUs not on the PCI bus
@@ -94,7 +94,7 @@ GPUInfo::GPUInfo(const GPUIndex &index) {
     if (it == found.end()) {
       // Also list GPUs without a ComputeDevice, e.g. missing drivers
       if (!index.find(dev.getVendorID(), dev.getDeviceID()).getType()) continue;
-      it = found.try_emplace(dev.getID(), dev.getID()).first;
+      it = found.emplace(dev.getID(), dev.getID()).first;
     }
 
     it->second.setVendorID(dev.getVendorID());

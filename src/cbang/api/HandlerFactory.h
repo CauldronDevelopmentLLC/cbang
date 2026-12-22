@@ -82,10 +82,10 @@ namespace cb {
           "T must inherit from Request");
 
         return create([method](Request &req, auto&&... args) ->
-            decltype(std::invoke(method, req.cast<T>(),
+            decltype(std::mem_fn(method)(req.cast<T>(),
               std::forward<decltype(args)>(args)...)) {
-          return std::invoke(
-            method, req.cast<T>(), std::forward<decltype(args)>(args)...);
+          return std::mem_fn(method)(
+            req.cast<T>(), std::forward<decltype(args)>(args)...);
         });
       }
     };

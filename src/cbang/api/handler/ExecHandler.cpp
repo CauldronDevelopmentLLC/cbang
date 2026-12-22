@@ -42,7 +42,9 @@
 #include <cbang/json/Dict.h>
 #include <cbang/json/String.h>
 
-#include <filesystem>
+#include <cbang/boost/StartInclude.h>
+#include <boost/filesystem/operations.hpp>
+#include <cbang/boost/EndInclude.h>
 
 using namespace std;
 using namespace cb;
@@ -123,7 +125,7 @@ void ExecHandler::operator()(const CtxPtr &ctx, const Cont &next) {
   // removed when the step completes.  Binary envelope values are written to
   // files there and replaced by their paths.
   auto tmpDir = SmartPtr(new TemporaryDirectory(
-    std::filesystem::temp_directory_path().string()));
+    boost::filesystem::temp_directory_path().string()));
   writeBlobs(*in, tmpDir->getPath());
 
   auto &pool = api.getProcPool();
