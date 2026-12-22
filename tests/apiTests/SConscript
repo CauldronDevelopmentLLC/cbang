@@ -32,9 +32,6 @@
 
 Import('*')
 
-# Local includes
-env.Append(CPPPATH = ['#'])
-
 prog = env.Program('apiDispatch', 'apiDispatch.cpp')
 
 Return('prog')

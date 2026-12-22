@@ -35,7 +35,6 @@ Import('*')
 # Link the libmariadb fake (FakeMariaDB.cpp) in place of the real client, so
 # the query path runs against canned results with no database.
 env = env.Clone()
-env.Append(CPPPATH = ['#'])
 env['LIBS'] = [l for l in env['LIBS'] if 'mariadb' not in str(l).lower()]
 
 prog = env.Program('dbQuery', ['dbQuery.cpp', 'FakeMariaDB.cpp'])

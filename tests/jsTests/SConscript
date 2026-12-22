@@ -33,9 +33,6 @@
 Import('*')
 Import('*')
 
-# Local includes
-env.Append(CPPPATH = ['#'])
-
 prog = env.Program('js', 'js.cpp');
 
 Return('prog')

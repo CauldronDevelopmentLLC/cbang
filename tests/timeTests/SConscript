@@ -32,9 +32,6 @@
 
 Import('*')
 
-# Local includes
-env.Append(CPPPATH = ['#'])
-
 p1 = env.Program('parseTime', 'parseTime.cpp')
 p2 = env.Program('printTime', 'printTime.cpp')
 

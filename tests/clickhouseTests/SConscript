@@ -33,9 +33,6 @@
 
 Import('*')
 
-# Local includes
-env.Append(CPPPATH = ['#'])
-
 prog = env.Program('chQuery', 'chQuery.cpp')
 
 Return('prog')
