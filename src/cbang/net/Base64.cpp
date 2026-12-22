@@ -157,13 +157,26 @@ string Base64::encode(const char *_s, unsigned length) const {
 
 
 string Base64::decode(const string &s) const {
-  string result;
-  result.reserve(s.length() / 4 * 3 + 1);
+  string result(s.length() / 4 * 3 + 3, 0);
+  char *out = &result[0];
 
   auto it = s.begin();
-  while (it != s.end() && isspace(*it)) it++;
 
-  while (it != s.end()) {
+  while (true) {
+    // Fast path, four characters without whitespace, padding or errors
+    for (; 4 <= s.end() - it; it += 4) {
+      int w = decode(it[0]), x = decode(it[1]);
+      int y = decode(it[2]), z = decode(it[3]);
+      if ((w | x | y | z) < 0) break;
+
+      *out++ = w << 2 | x >> 4;
+      *out++ = x << 4 | y >> 2;
+      *out++ = y << 6 | z;
+    }
+
+    while (it != s.end() && isspace(*it)) it++;
+    if (it == s.end()) break;
+
     char w = decode(next(it, s.end()));
     char x = it == s.end() ? -2 : decode(next(it, s.end()));
     char y = it == s.end() ? -2 : decode(next(it, s.end()));
@@ -172,12 +185,14 @@ string Base64::decode(const string &s) const {
     if (w == -1 || w == -2 || x == -1 || x == -2 || y == -1 || z == -1)
       THROW("Invalid Base64 data at " << (it - s.begin()));
 
-    result += (char)(w << 2 | x >> 4);
+    *out++ = w << 2 | x >> 4;
     if (y != -2) {
-      result += (char)(x << 4 | y >> 2);
-      if (z != -2) result += (char)(y << 6 | z);
+      *out++ = x << 4 | y >> 2;
+      if (z != -2) *out++ = y << 6 | z;
     }
   }
+
+  result.resize(out - &result[0]);
 
   return result;
 }

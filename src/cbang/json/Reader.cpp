@@ -36,6 +36,7 @@
 #include <cbang/String.h>
 #include <cbang/log/Logger.h>
 
+#include <algorithm>
 #include <vector>
 #include <cctype>
 #include <sstream>
@@ -116,7 +117,7 @@ void Reader::parseFile(const string &path, Sink &sink, bool strict) {
 
 
 char Reader::get() {
-  char c = stream.get();
+  char c = aheadPos < ahead.size() ? ahead[aheadPos++] : stream.get();
 
   if (c == '\n') {
     line++;
@@ -271,9 +272,10 @@ string Reader::parseString() {
   unsigned char c = 0;
   string s;
   bool escape = false;
-  while (good()) {
+  while (true) {
+    if (!escape) readPlain(s);
     c = get();
-    if (!good()) break;
+    if (stream.fail()) break;
 
     if (c == '\n') error("Unescaped new line in JSON string");
 
@@ -428,7 +430,7 @@ string Reader::parseString() {
       // string, and must still be seen by the loop above.
       string seq(1, (char)c);
       for (unsigned i = 0; bad.empty() && i < width; i++) {
-        if ((stream.peek() & 0xc0) != 0x80)
+        if ((peek() & 0xc0) != 0x80)
           bad = "Incomplete UTF-8 sequence in JSON string";
         else {
           c = get();
@@ -456,7 +458,36 @@ string Reader::parseString() {
 
   if (c != '"') error("Unclosed string in JSON");
 
+  // Always at its end here, free it, strings can be very large
+  string().swap(ahead);
+  aheadPos = 0;
+
   return s;
+}
+
+
+int Reader::peek() {
+  return aheadPos < ahead.size() ? (uint8_t)ahead[aheadPos] : stream.peek();
+}
+
+
+void Reader::readPlain(string &s) {
+  // Copy characters which need no processing in one go.  Large strings, such as
+  // Base64 data, are slow to read a character at a time.
+  if (aheadPos == ahead.size()) {
+    ahead.clear(); // getline() does not at the end of the stream
+    aheadPos = 0;
+    if (getline(stream, ahead, '"') && !stream.eof()) ahead += '"';
+  }
+
+  auto start = ahead.begin() + aheadPos;
+  auto end = find_if(start, ahead.end(), [] (unsigned char c) {
+    return c < 0x20 || 0x7f < c || c == '"' || c == '\\';
+  });
+
+  s.append(start, end);
+  column += end - start;
+  aheadPos = end - ahead.begin();
 }
 
 
